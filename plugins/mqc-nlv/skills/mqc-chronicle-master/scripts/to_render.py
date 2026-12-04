@@ -75,7 +75,8 @@ for f in CF["facts"]:
     # 早先只产 note_parts，母表的主体、关联、说明三列于是一直是空的——
     # 而母表本该是四件产物里最完整的那一份。
     PM = {p["pid"]: p.get("name") or p["pid"] for p in CF.get("parties", [])}
-    rows.append({"date":DATE(f["date"],f["date_certainty"]),"item":f["item"],
+    rows.append({"fid":f["fid"],                     # 事实编号：交付物里不显示，只作标识，供「同一件事同一编号」程序核对
+                 "date":DATE(f["date"],f["date_certainty"]),"item":f["item"],
                  "content":f["content"],"note_parts":parts,
                  "issue":"",                         # 争点由律师在母表内填（E2）
                  "parties":"、".join(PM.get(p,p) for p in (f.get("parties") or [])),

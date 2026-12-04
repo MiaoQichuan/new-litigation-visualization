@@ -101,6 +101,11 @@ def run(ri):
                  re.sub(r"<[^>]+>", "", open(svgs[i-1], encoding="utf-8-sig").read())
                  for i in range(1, len(svgs) + 1)),
        f"每页都标了页码（共 {len(svgs)} 页）")
+    # 事实编号随行（V0 底稿接入）：每行一层 data-id，不画出来；渲染输入没带编号的（旧底稿）不判
+    fids = [r.get("fid") for r in rows]
+    if rows and all(fids):
+        got = re.findall(r'<g data-id="([^"]+)">', blob)
+        ck("M6", got == fids, f"简表每行带事实编号 data-id，顺序与行一致（实得 {got[:3]}）")
     return svgs
 
 def main():

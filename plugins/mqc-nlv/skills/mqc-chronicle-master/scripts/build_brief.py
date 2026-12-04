@@ -270,6 +270,7 @@ class Row:
 
     def __init__(self, no, r):
         self.no = no
+        self.fid = r.get("fid")       # 事实编号：只进 data-id，不画出来
         # 简表是呈报件，不带内部标记（本程序新证据、读图转写未经逐字核验），
         # 也不带来源与关联——那些在 Word 交付版与 Excel 母表上保留，红线仍然守住。
         # 每格存的是段落表：段落之间是并列关系，段落内部才是折行
@@ -380,11 +381,15 @@ def render_page(D, page, idx, total, first, box_top, box_bot):
             chip(o, MARGIN + ROW_PAD, y + GROUP_PAD, b[1])
             continue
         row = b[1]
+        if row.fid:
+            o.append(f'<g data-id="{esc(row.fid)}">')
         for ci, (paras, cx) in enumerate(zip(row.cells, xs)):
             # 主要内容按正文段落排：一律左起、右侧除末行外都对齐，不居中——
             # 居中会让这一列每行的左边界都不一样，整列看着是散的
             cell(o, paras, cx, COLS[ci][1], y, row.h, FS_BODY,
                  INK if ci == 2 else INK2, bold=(ci == 2), para_mode=(ci == 3))
+        if row.fid:
+            o.append("</g>")
         if (y, b) != page[-1]:
             o.append(f'<line x1="{MARGIN + 16}" y1="{y + row.h}" x2="{W - MARGIN - 16}" '
                      f'y2="{y + row.h}" stroke="{LINE_SOFT}" stroke-width="2"/>')

@@ -118,6 +118,20 @@ _want=[k for k,r in enumerate(D["rows"]) if str(r.get("parties","")).strip()]
 ck("X11", all(ws2.cell(row=HR+1+k,column=3).value for k in _want),
    f"渲染输入里有主体的行，母表主体列不得为空（应有 {len(_want)} 行）")
 
+# 事实编号随行（V0 底稿接入）：编号不显示，只作标识，供「同一件事同一编号」程序核对。
+# 渲染输入没带编号的（旧底稿）不判。
+_fids=[r.get("fid") for r in D["rows"]]
+if all(_fids):
+    _ic=next((c.column for c in ws2[HR] if c.value=="事实编号"),None)
+    _got=[ws2.cell(row=HR+1+k,column=_ic).value for k in range(N)] if _ic else []
+    _hid=bool(_ic) and ws2.column_dimensions[ws2.cell(row=HR,column=_ic).column_letter].hidden
+    ck("X12", _got==_fids and _hid and _ic>len([c for c in ws2[HR] if c.value])-1,
+       f"母表每行带事实编号，放在列表之外的隐藏列（实得 {_got[:3]}，隐藏 {_hid}）")
+    if os.path.exists(DOCX):
+        _dx=zipfile.ZipFile(DOCX).read("word/document.xml").decode("utf-8")
+        _bm=re.findall(r'<w:bookmarkStart[^>]*w:name="([^"]+)"',_dx)
+        ck("W18", _bm==_fids, f"Word 每行序号格带书签，名字是事实编号，顺序与行一致（实得 {_bm[:3]}）")
+
 print()
 print("全部通过" if not FAIL else f"未通过：{FAIL}")
 sys.exit(1 if FAIL else 0)
