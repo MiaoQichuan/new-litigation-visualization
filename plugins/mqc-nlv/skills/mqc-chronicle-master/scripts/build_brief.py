@@ -297,6 +297,19 @@ class Row:
             f"B3 主要内容没停在句读上，是半句话：…{_got[-14:]}"
         n = max(sum(len(p) for p in c) for c in self.cells)
         self.h = max(ROW_MIN, 2 * ROW_PAD + n * LH)
+        # 简表少取了哪几句，要让律师知道（体检 2026-12-04：说理留下、结论被截掉，
+        # 句末补的句号让它看起来是完整的一句）。简表本身仍是呈报件、不带「节录」字样，
+        # 截掉的部分列在出图时打印的「简表节录清单」与输出目录里的同名文件，交付前由律师过目。
+        _raw = str(r.get("content", "")).strip()
+        _kept = "".join("".join(self.cells[3][0]).split()).rstrip("。")
+        _i, _j = 0, 0
+        _flat = [c for c in _raw]
+        while _i < len(_flat) and _j < len(_kept):     # 按去空白后的前缀对回原文位置
+            if _flat[_i].isspace():
+                _i += 1; continue
+            _i += 1; _j += 1
+        self.omitted = _raw[_i:].lstrip("，、：；;,。 　") if _kept else ""
+        self.item = str(r.get("item", ""))
 
 
 TITLE_H = 230
@@ -455,6 +468,18 @@ def build(src, outdir):
           f"（{'按争点分组' if grouped else '按时序平铺'}）")
     for p in out:
         print(f"        {p}")
+    cut = [b for k, b in blocks if k == "row" and b.omitted]
+    if cut:
+        key = re.compile(r"不予|驳回|支持|判令|判决|应当|应向|赔偿|返还|支付|逾期|违约|但")
+        lines = [f"简表节录清单：{len(cut)} 条主要内容在简表上只取了前几句，全文在 Word 大事记与 Excel 母表同一序号。",
+                 "截掉的部分含结论性用语（标 ★）的，交付前请确认简表上留下的句子不会让人读反。", ""]
+        for b in cut:
+            mark = "★ " if key.search(b.omitted) else "  "
+            lines.append(f"{mark}序号 {b.no}（{b.item}）简表未载：{b.omitted}")
+        open(os.path.join(outdir, "简表节录清单.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+        print("  " + lines[0])
+        for l in lines[3:]:
+            print("    " + l)
     return out
 
 
