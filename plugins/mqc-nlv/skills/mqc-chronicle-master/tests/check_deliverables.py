@@ -105,7 +105,11 @@ ck("X7", all(_date_ok(ws2.cell(row=i,column=2)) for i in range(HR+1,HR+1+N)),
    "日期格的数字部分走新罗马（仅到月/区间档带中文标注，按混排判）")
 txt=re.sub(r'<[^>]+>','',sh)
 bad=re.findall(r'[\u4e00-\u9fff][ \u00a0]+[A-Za-z0-9]|[A-Za-z0-9][ \u00a0]+[\u4e00-\u9fff]',txt)
-ck("X8", not bad, f"中英文之间无空格（实得 {bad[:3]}）")
+# 照录豁免：主要内容是照录原文（规范第五十一条），原文里本来就有的空格不算排版错误。
+# 只豁免在某一行 content 里原样出现的片段；事项、来源等程序生成的文字仍照查。
+_verbatim=[r.get("content") or "" for r in D["rows"]]
+bad=[b for b in bad if not any(b in v for v in _verbatim)]
+ck("X8", not bad, f"中英文之间无空格，照录原文中的空格除外（实得 {bad[:3]}）")
 ck("X9", all(ws2.cell(row=i,column=11).value in ("有书证","仅当事人陈述") for i in range(HR+1,HR+1+N)), "每行证据状态非空")
 ck("X10", all(ws2.cell(row=i,column=6).value for i in range(HR+1,HR+1+N)), "每行都挂来源，一条不漏")
 # 底稿有主体的行，母表第 3 列就得有主体。这一列曾经整列是空的，
