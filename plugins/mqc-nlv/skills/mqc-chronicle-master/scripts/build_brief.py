@@ -146,6 +146,13 @@ def text_w(s, fs):
     return sum(cw(c, fs) for c in str(s))
 
 
+def _tail(line):
+    """行尾要整体挪动的那一段：行尾是数字串（含千分位、小数点、百分号）就整串，否则一个字。
+    挪断点时一次挪一个字，会把「12,345,678.90元」挪成「12,345,678. / 90元」（体检 2026-12-04）。"""
+    m = re.search(r"[0-9A-Za-z][0-9A-Za-z.,:%\-/]*$", line)
+    return m.group(0) if m else line[-1:]
+
+
 def wrap(s, width, fs):
     s = str(s)
     out, cur, acc = [], "", 0.0
@@ -172,16 +179,17 @@ def wrap(s, width, fs):
         moved = False
         for _k in range(1, len(out)):
             while (out[_k] and out[_k][0] in _NO_START
-                   and out[_k - 1] and len(out[_k - 1]) > 1):
-                out[_k] = out[_k - 1][-1] + out[_k]
-                out[_k - 1] = out[_k - 1][:-1]
+                   and out[_k - 1] and len(out[_k - 1]) > len(_tail(out[_k - 1]))):
+                _t = _tail(out[_k - 1])
+                out[_k] = _t + out[_k]
+                out[_k - 1] = out[_k - 1][:-len(_t)]
                 moved = True
         # 复核宽度：超宽的行把尾部推到下一行
         _k = 0
         while _k < len(out):
-            while len(out[_k]) > 1 and text_w(out[_k], fs) > width:
-                tail = out[_k][-1]
-                out[_k] = out[_k][:-1]
+            while len(out[_k]) > len(_tail(out[_k])) and text_w(out[_k], fs) > width:
+                tail = _tail(out[_k])
+                out[_k] = out[_k][:-len(tail)]
                 if _k + 1 < len(out):
                     out[_k + 1] = tail + out[_k + 1]
                 else:
@@ -192,8 +200,11 @@ def wrap(s, width, fs):
             break
     out = [x for x in out if x]
     # 避孤字：末行只剩一两个字时从上一行借，否则上一行被拉满、末行吊着一个「》」
-    while len(out) >= 2 and len(out[-1]) <= 2 and len(out[-2]) > 3:
-        out[-1] = out[-2][-1] + out[-1]; out[-2] = out[-2][:-1]
+    while len(out) >= 2 and len(out[-1]) <= 2 and len(out[-2]) > 3 + len(_tail(out[-2])) - 1:
+        _t = _tail(out[-2])
+        if text_w(_t + out[-1], fs) > width:
+            break
+        out[-1] = _t + out[-1]; out[-2] = out[-2][:-len(_t)]
     return out or [""]
 
 

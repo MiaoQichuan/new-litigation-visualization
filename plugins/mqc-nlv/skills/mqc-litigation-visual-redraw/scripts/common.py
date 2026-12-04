@@ -7,6 +7,7 @@ work (coordinates, text wrapping, collision-free packing) happens here in
 deterministic code, so output quality does not depend on model strength.
 """
 import json, math, os, html
+import re
 from datetime import date
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -121,33 +122,64 @@ NO_START = set("，。、；：！？）】》」』〕｝’”》〉…—·%�
 NO_END = set("（【《「『〔｛‘“《〈#￥")
 
 
+# 数字串（含千分位逗号、小数点、日期里的连字符与斜线、冒号、百分号）整串不拆。
+# 「转账79 / 6039.55元」读起来就是另一个数；法律图上一个数被拆开，等于写错了数。
+# 体检（2026-12-04）：默认调用下 432 种宽度里拆开 110 次；V2 早有 geom.wrap_atomic，
+# 但这里的 27 处调用只有 2 处开了 keep_alnum，所以修在共用的 wrap 本身。
+_NUM_ATOM = re.compile(r"\d+(?:[,.:/\-]\d+)*%?")
+_ALNUM_ATOM = re.compile(r"[A-Za-z0-9]+(?:[,.:/\-][A-Za-z0-9]+)*%?")
+
+
+def _atoms(text: str, keep_alnum: bool):
+    pat = _ALNUM_ATOM if keep_alnum else _NUM_ATOM
+    toks, pos = [], 0
+    for m in pat.finditer(text):
+        toks += list(text[pos:m.start()])
+        toks.append(m.group(0))
+        pos = m.end()
+    toks += list(text[pos:])
+    return toks
+
+
 def wrap(text: str, fs: float, max_w: float, keep_alnum: bool = False):
-    """Greedy character wrap to a max pixel width, honoring CJK 禁则 (no line may
-    start with closing punctuation or end with opening punctuation). Returns a
-    list of lines. Verbatim: only inserts line breaks, never edits characters."""
+    """Greedy wrap to a max pixel width, honoring CJK 禁则 (no line may start with
+    closing punctuation or end with opening punctuation). A number is one atom and
+    is never split; with the title flag on, Latin words and case numbers are atoms too.
+    Returns a list of lines. Verbatim: only inserts line breaks, never edits characters."""
     lines, cur, acc = [], "", 0.0
-    for ch in text:
-        w = char_w(ch, fs)
+    for tok in _atoms(text, keep_alnum):
+        w = sum(char_w(c, fs) for c in tok)
+        if len(tok) > 1 and w > max_w:
+            # 一个数本身比版心还宽：只能逐字断（极少见），总比溢出版心好。
+            for ch in tok:
+                cw = char_w(ch, fs)
+                if acc + cw > max_w and cur:
+                    lines.append(cur)
+                    cur, acc = ch, cw
+                else:
+                    cur += ch
+                    acc += cw
+            continue
         if acc + w > max_w and cur:
-            # A break would put `ch` at the start of the next line.
-            if ch in NO_START:
+            # A break would put `tok` at the start of the next line.
+            if tok in NO_START:
                 # 避头: keep the closing mark on this line (hang past max_w a touch).
-                cur += ch
+                cur += tok
                 acc += w
                 continue
             if cur[-1] in NO_END:
                 # 避尾: don't leave an opening mark stranded at the line end —
-                # send it down together with `ch`.
+                # send it down together with `tok`.
                 opener = cur[-1]
                 cur = cur[:-1]
                 if cur:
                     lines.append(cur)
-                cur, acc = opener + ch, char_w(opener, fs) + w
+                cur, acc = opener + tok, char_w(opener, fs) + w
                 continue
             lines.append(cur)
-            cur, acc = ch, w
+            cur, acc = tok, w
         else:
-            cur += ch
+            cur += tok
             acc += w
     if cur:
         lines.append(cur)
@@ -155,25 +187,13 @@ def wrap(text: str, fs: float, max_w: float, keep_alnum: bool = False):
     # 同类毛病在法律关系图大师的真实运行里出现过（图上「…某某大酒 / 店」）；
     # 实测本 skill 的八份示例里有一处，改后为零，只有一张图的产物随之变化。
     # 门槛定在「只剩一个字」：早先试过「一两个字」，会动到五张示例，得不偿失。
+    # 借来的字若是数字串的一部分就不借，免得把数拆开。
     if len(lines) >= 2 and len(lines[-1]) == 1 and len(lines[-2]) > 2:
         _prev, _last = lines[-2], lines[-1]
-        if _prev[-1] not in NO_END and _last[0] not in NO_START:
+        if (_prev[-1] not in NO_END and _last[0] not in NO_START
+                and not (_prev[-1].isascii() and _prev[-1].isalnum())):
             if sum(char_w(c, fs) for c in _prev[-1] + _last) <= max_w:
                 lines[-2], lines[-1] = _prev[:-1], _prev[-1] + _last
-    if keep_alnum:
-        # 只给图名用：数字与拉丁字母串不许被折断。真实运行里图名中的案号被折在
-        # 「475 / 09」中间，看起来就像写错了号。断点往前挪到这一串之前；挪不动就保持原样。
-        # 数字串里的千分位逗号与小数点也算在串内：否则「4,912,376.06」会断成「4,」「912…」
-        _an = lambda c: c.isascii() and (c.isalnum() or c in ",.")
-        for _k in range(1, len(lines)):
-            prev, nxt = lines[_k - 1], lines[_k]
-            if not (prev and nxt and _an(prev[-1]) and _an(nxt[0])):
-                continue
-            cut = len(prev)
-            while cut > 0 and _an(prev[cut - 1]):
-                cut -= 1
-            if 0 < cut < len(prev):
-                lines[_k - 1], lines[_k] = prev[:cut], prev[cut:] + nxt
     return lines or [""]
 
 
