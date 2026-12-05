@@ -5,7 +5,7 @@
 ### Fixed
 - **A number could be split across two lines** (「转账79 / 6039.55元」). `common.wrap` now treats a run of digits
   (with thousands separators, decimal point, date hyphens/slashes, colon, percent) as one atom, for every caller —
-  before, only the 2 of 27 calls that passed `keep_alnum` were protected. Measured over 432 widths: 110 splits → 0.
+  before, only the 2 of 27 calls that passed `keep_alnum` were protected. Health-check script (2026-12-04; 3 sample sentences × 72 widths from 112 to 396 px = 216 wraps): a number was split in 62 wraps before, 0 after.
   The orphan-character rule no longer borrows a digit off the end of a number. V6 and V7 use this function, so they
   get the fix too (V7's demo slide 6 had 「n = 1,0 / 00」; its golden fingerprint was updated on purpose).
 
