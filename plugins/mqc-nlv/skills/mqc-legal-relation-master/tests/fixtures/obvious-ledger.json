@@ -5,7 +5,7 @@
   "o02-final": {"fails": [], "cross": 0},
   "o03-qc": {"fails": [], "cross": 2},
   "o04-v3": {"fails": ["G16"], "cross": 2},
-  "o05-draft": {"fails": [], "cross": 2},
+  "o05-first": {"fails": [], "cross": 2},
   "o06-b": {"fails": [], "cross": 0},
   "o07-c": {"fails": ["G18"], "cross": 1},
   "o08-d2": {"fails": [], "cross": 0},
