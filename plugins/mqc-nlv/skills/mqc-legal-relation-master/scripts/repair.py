@@ -226,7 +226,7 @@ def crossings(gres):
     return 0
 
 
-NEW = {"G14", "G15", "G16", "G17", "G18", "G19", "G20", "G21"}
+NEW = {"G14", "G15", "G16", "G17", "G18", "G19", "G20", "G21", "G22"}
 
 
 def key(gres, L):

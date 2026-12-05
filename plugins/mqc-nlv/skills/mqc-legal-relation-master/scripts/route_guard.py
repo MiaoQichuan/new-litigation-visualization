@@ -593,6 +593,33 @@ ck("G21", not _same, f"同一边进出的线不互相横穿（{len(_same)} 对�
 for a_, b_ in _same[:3]:
     print(f"        {a_} 与 {b_}")
 
+# G22　两条线不相接
+#
+# V3 自带的 15 主体精简用例：刘某某的线横着走到 x=385 拐下去，张某到补充协议的线从另一侧
+# 横着走到同一点拐上去，两条线在一点相接、连成一条直线，读图像是一条线分了叉。
+# G2 只管共线重叠超过 2 像素，管不到「点上相接」。量法：一条线的拐点或端点落在另一条线上（1.5 像素内）。
+def _on(pt, seg):
+    (x0, y0), (x1, y1) = seg
+    if abs(x0 - x1) < .5:
+        return abs(pt[0] - x0) < 1.5 and min(y0, y1) - 4 <= pt[1] <= max(y0, y1) + 4
+    return abs(pt[1] - y0) < 1.5 and min(x0, x1) - 4 <= pt[0] <= max(x0, x1) + 4
+_cp = {ref: _corners(d) for ref, d in _epaths}
+_sg = {ref: parse(d) for ref, d in _epaths}
+_touch = []
+_rl = list(_cp)
+for i in range(len(_rl)):
+    for j in range(len(_rl)):
+        if i == j:
+            continue
+        a_, b_ = _rl[i], _rl[j]
+        pts = _cp[a_][1:-1]                      # 拐点；端口处的相会由 G21 管
+        if any(_on(p, sg) for p in pts for sg in _sg[b_]):
+            if (b_, a_) not in _touch:
+                _touch.append((a_, b_))
+ck("G22", not _touch, f"两条线不相接（{len(_touch)} 对）")
+for a_, b_ in _touch[:3]:
+    print(f"        {a_} 与 {b_}")
+
 if not allsegs or not rects:
     print("  FAIL 解析　一条线或一个主体都没读到，多半是属性顺序变了、"
           "正则没跟上。这种情况下的「全过」是假的。")
