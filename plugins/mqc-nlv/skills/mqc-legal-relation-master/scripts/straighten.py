@@ -130,3 +130,69 @@ def straighten(skel, ends, rects):
                 n += 1
                 changed = True
     return skel, n
+
+
+def _on(pt, seg, tol=1.5):
+    (x0, y0), (x1, y1) = seg
+    if abs(x0 - x1) < .5:
+        return abs(pt[0] - x0) < tol and min(y0, y1) - tol <= pt[1] <= max(y0, y1) + tol
+    return abs(pt[1] - y0) < tol and min(x0, x1) - tol <= pt[0] <= max(x0, x1) + tol
+
+
+def touches(skel):
+    """两条线在拐点处相接（判据 G22 的骨架版）：返回 [(i, j, 拐点序号)]。"""
+    out = []
+    for i, P in enumerate(skel):
+        for j, Q in enumerate(skel):
+            if i == j:
+                continue
+            for k in range(1, len(P) - 1):
+                if any(_on(P[k], sg) for sg in zip(Q, Q[1:])):
+                    out.append((i, j, k))
+    return out
+
+
+def separate(skel, ends, rects):
+    """把相接的两条线错开：平移相接处的中间一段（不动连端口的首末段），
+    不穿模块、不加交叉、不贴别的线、不生新的相接才算。返回 (新骨架, 错开了几处)。"""
+    skel = [list(map(tuple, p)) for p in skel]
+    n = 0
+    for _ in range(6):
+        tt = touches(skel)
+        if not tt:
+            break
+        i, j, k = tt[0]
+        P = skel[i]
+        done = False
+        for seg_j in (k - 1, k):                  # 拐点两侧的段
+            if seg_j < 1 or seg_j > len(P) - 3:
+                continue
+            a, b = P[seg_j], P[seg_j + 1]
+            vert = abs(a[0] - b[0]) < .5
+            for d in (12, -12, 24, -24, 36, -36):
+                Q = list(P)
+                if vert:
+                    Q[seg_j] = (a[0] + d, a[1]); Q[seg_j + 1] = (b[0] + d, b[1])
+                else:
+                    Q[seg_j] = (a[0], a[1] + d); Q[seg_j + 1] = (b[0], b[1] + d)
+                segs = list(zip(Q, Q[1:]))
+                rr = [v for kk, v in rects.items() if kk not in ends[i]]
+                if any(blocked(sg, rr) for sg in segs):
+                    continue
+                others = [sg for m, R in enumerate(skel) if m != i for sg in zip(R, R[1:])]
+                if ncross(segs, others) > ncross(list(zip(P, P[1:])), others):
+                    continue
+                if too_close([sg for sg in segs if sg not in list(zip(P, P[1:]))], others):
+                    continue
+                trial = skel[:i] + [Q] + skel[i + 1:]
+                if len(touches(trial)) >= len(tt):
+                    continue
+                skel[i] = Q
+                n += 1
+                done = True
+                break
+            if done:
+                break
+        if not done:
+            break
+    return skel, n

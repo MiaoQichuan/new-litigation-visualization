@@ -47,10 +47,12 @@ def _ends(edges):
 
 
 def _straight(L, edges):
+    """拉直多余的折，再把在一点相接的两条线错开（判据 G20、G22）。"""
     import straighten
     rects = {k: tuple(v) for k, v in L["rects"].items()}
     sk, n = straighten.straighten(L["skel"], _ends(edges), rects)
-    return (_with(L, skel=[[list(p) for p in q] for q in sk]), n)
+    sk, m = straighten.separate(sk, _ends(edges), rects)
+    return (_with(L, skel=[[list(p) for p in q] for q in sk]), n + m)
 
 
 def _geometry(nodes, edges, L):
