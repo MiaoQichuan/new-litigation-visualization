@@ -80,13 +80,25 @@ def justify(line, fs, fill, x, width, y, bold=False):
     if len(chars) < 2:
         return rich(line, fs, fill, x, y, bold=bold)
     nat = text_w(line, fs)
-    extra = (width - nat) / (len(chars) - 1)
+    # 数字串内部不加字距：均摊到数字之间，「164087.80」会被拉成「1 6 4 0 8 7 . 8 0」，
+    # 读起来像几个数（不改差闸门 12-05 在示例上看到：数字不拆行之后，这一行变短、被拉得很开）。
+    inside = set()
+    for m in re.finditer(r"\d+(?:[,.:/\-]\d+)*%?", str(line)):
+        inside.update(range(m.start(), m.end() - 1))      # 第 i 个字与第 i+1 个字之间不加
+    gaps = [i for i in range(len(chars) - 1) if i not in inside]
+    if not gaps:
+        return rich(line, fs, fill, x, y, bold=bold)
+    extra = (width - nat) / len(gaps)
+    if extra > fs * 0.5:
+        # 空隙太大（一行只剩几个字可摊），拉满反而难看：靠左排，不拉伸
+        return rich(line, fs, fill, x, y, bold=bold)
+    gapset = set(gaps)
     b = ' font-weight="700"' if bold else ""
     out, cx = [], x
-    for ch in chars:
+    for i, ch in enumerate(chars):
         out.append(f'<tspan x="{cx:.1f}" y="{y:.0f}" '
                    f'font-family="{EA if is_cjk(ch) else LATIN}">{esc(ch)}</tspan>')
-        cx += cw(ch, fs) + extra
+        cx += cw(ch, fs) + (extra if i in gapset else 0)
     return (f'<text data-x="{x:.0f}" data-w="{width:.0f}" data-a="start" '
             f'font-size="{fs:.0f}" fill="{fill}"{b}>{"".join(out)}</text>')
 
@@ -139,7 +151,15 @@ def rich(s, fs, fill, x, y, anchor=None, bold=False):
 
 
 def cw(ch, fs):
-    return fs if is_cjk(ch) else fs * 0.52
+    # Times New Roman 的字宽：数字 0.5 个字号，句点、逗号 0.25；其余西文按 0.52 估。
+    # 原来一律按 0.52，长数字（「164087.80」）多估约半个字，后面的「，」「。」就离开一截（不改差闸门 12-05）。
+    if is_cjk(ch):
+        return fs
+    if ch.isdigit():
+        return fs * 0.5
+    if ch in ".,":
+        return fs * 0.25
+    return fs * 0.52
 
 
 def text_w(s, fs):
