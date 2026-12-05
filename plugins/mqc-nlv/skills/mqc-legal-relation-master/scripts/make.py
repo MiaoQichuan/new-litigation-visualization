@@ -637,18 +637,47 @@ def main():
     base = os.path.join(a.out, f"{slug}-{STYLE_SLUG[st]}")
     hot_n, hot_e = set(choice["emphasis"]["nodes"]), set(choice["emphasis"]["edges"])
     master = base + "-master.svg"
-    problems = render_svg(cf, nodes, edges, hot_n, hot_e, L, master)
-    svg = open(master, encoding="utf-8-sig").read()
-    svg = styles.guizang(svg, "graphviz_relation") if st == "歸藏风" else styles.ALL[st](svg)
-    # 风格写进产物：判据 G19 按它核配色，交出去的图换过颜色、不是所选风格，判不过。
-    # 博主事件（2026-12-05）里交出的几张图不是本技能按所选风格出的，当时没有任何东西能发现。
-    svg = re.sub(r"<svg\b", f'<svg data-nlv-style="{st}"', svg, count=1)
-    open(base + ".svg", "w", encoding="utf-8").write(svg)
-    try:
-        os.remove(master)
-    except OSError as _e:          # 沙箱可能禁止删工作区内的文件（SAFE_DELETE_FAIL_CLOSED）
-        print(f"  中间文件没删成（{type(_e).__name__}），不影响交付：{os.path.basename(master)}")
-    gok, gres = guard_lib.check(base + ".svg")
+
+    def draw(LL):
+        pr = render_svg(cf, nodes, edges, hot_n, hot_e, LL, master)
+        svg = open(master, encoding="utf-8-sig").read()
+        svg = styles.guizang(svg, "graphviz_relation") if st == "歸藏风" else styles.ALL[st](svg)
+        # 风格写进产物：判据 G19 按它核配色，交出去的图换过颜色、不是所选风格，判不过。
+        # 博主事件（2026-12-05）里交出的几张图不是本技能按所选风格出的，当时没有任何东西能发现。
+        svg = re.sub(r"<svg\b", f'<svg data-nlv-style="{st}"', svg, count=1)
+        open(base + ".svg", "w", encoding="utf-8").write(svg)
+        try:
+            os.remove(master)
+        except OSError as _e:          # 沙箱可能禁止删工作区内的文件（SAFE_DELETE_FAIL_CLOSED）
+            print(f"  中间文件没删成（{type(_e).__name__}），不影响交付：{os.path.basename(master)}")
+        ok_, res_ = guard_lib.check(base + ".svg")
+        return pr, ok_, res_
+
+    problems, gok, gres = draw(L)
+    # 判据不过：由省到费逐档补救（repair.py）。全过的图不进这里，一个字节不动；
+    # 原图始终是候选，补救的图判不过的条数更多就不用，所以只会更好或相同。
+    L = dict(L, shape=a.shape)
+    if not gok and not L.get("repaired"):
+        import repair
+        best = (repair.key(gres, L), L, problems, gok, gres)
+        x0 = repair.crossings(gres)
+        print(f"  判据未过：{'、'.join(repair.fails(gres))}，开始补救……", flush=True)
+        t_r = time.time()
+        for tier, cands in repair.tiers(nodes, edges, L):
+            for M in cands:
+                pr, ok_, res_ = draw(M)
+                k = repair.key(res_, M)
+                if k < best[0]:
+                    best = (k, M, pr, ok_, res_)
+            print(f"  　{tier}：{'全过' if best[3] else '仍未过 ' + '、'.join(repair.fails(best[4]))}"
+                  f"，交叉 {repair.crossings(best[4])}", flush=True)
+            # 全过、且交叉不比原图多，才停；交叉变多了就再往下一档找一张不多的（防改差）
+            if best[3] and repair.crossings(best[4]) <= x0:
+                break
+        L = dict(best[1], repaired=True)
+        problems, gok, gres = draw(L)      # 把选中的那张重新落盘
+        print(f"  补救用时 {time.time() - t_r:.1f}s")
+        json.dump(L, open(os.path.join(a.out, "layout.json"), "w", encoding="utf-8"), ensure_ascii=False)
     # 出哪几种：命令行 --formats > choice.json 里的 formats > 默认 SVG + PPTX。
     # 原来一律五种全出；PNG 在典型 Windows 上出不来（真实运行里连着几轮都卡在这），
     # 律师多数时候也只要 SVG 与 PPTX。

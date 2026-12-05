@@ -447,62 +447,16 @@ def _corners(d):
             pts.append((q0[0], p0[1]))
     pts.append(sg[-1][1])
     return pts
-_rects_all = list(_node.items())
-def _blocked(seg, skip):
-    (x0, y0), (x1, y1) = seg
-    lx, hx = sorted((x0, x1)); ly, hy = sorted((y0, y1))
-    for k, (rx, ry, rw, rh) in _rects_all:
-        if k in skip:
-            continue
-        if lx < rx + rw + 3 and hx > rx - 3 and ly < ry + rh + 3 and hy > ry - 3:
-            return True
-    return False
-def _ncross(segs_a, others):
-    n = 0
-    for a_ in segs_a:
-        for b_ in others:
-            (ax0, ay0), (ax1, ay1) = a_; (bx0, by0), (bx1, by1) = b_
-            av, bv = abs(ax0 - ax1) < .5, abs(bx0 - bx1) < .5
-            if av == bv:
-                continue
-            if av: vx, vy0, vy1 = ax0, *sorted((ay0, ay1)); hy, hx0, hx1 = by0, *sorted((bx0, bx1))
-            else:  vx, vy0, vy1 = bx0, *sorted((by0, by1)); hy, hx0, hx1 = ay0, *sorted((ax0, ax1))
-            n += hx0 < vx < hx1 and vy0 < hy < vy1
-    return n
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import straighten as _st
 _jogs = []
 for ref, d in _epaths:
     P = _corners(d)
-    if len(P) < 4:
-        continue
     ends = set(ref.split("→")) if "→" in ref else set()
+    rr = [v for k, v in _node.items() if k not in ends]
     others = [sg for r2, d2 in _epaths if r2 != ref for sg in parse(d2)]
-    base_x = _ncross(list(zip(P, P[1:])), others)
-    for i in range(1, len(P) - 2):
-        a0, a1, b1, c1 = P[i - 1], P[i], P[i + 1], P[i + 2]
-        horiz_a = abs(a0[1] - a1[1]) < .5
-        # 去掉 a1→b1 这一段：其后的点沿该段方向平移回前一段的位置
-        dx, dy = a1[0] - b1[0], a1[1] - b1[1]
-        Q = P[:i + 1] + [(x + dx, y + dy) for x, y in P[i + 2:]]
-        Q[-1] = P[-1]                               # 终点（入口）不能动
-        # 最后一段被拉长或缩短即可，方向必须与原来一致
-        if len(Q) < 2:
-            continue
-        lo, ln_ = P[-2], P[-1]; qo = Q[-2]
-        same_dir = (ln_[0] - lo[0]) * (ln_[0] - qo[0]) >= 0 and (ln_[1] - lo[1]) * (ln_[1] - qo[1]) >= 0
-        if not same_dir or (abs(Q[-1][0] - Q[-2][0]) > .5 and abs(Q[-1][1] - Q[-2][1]) > .5):
-            continue
-        Q2 = [q for j, q in enumerate(Q) if j == 0 or abs(q[0] - Q[j - 1][0]) + abs(q[1] - Q[j - 1][1]) > .5]
-        newseg = list(zip(Q2, Q2[1:]))
-        if any(abs(x0 - x1) > .5 and abs(y0 - y1) > .5 for (x0, y0), (x1, y1) in newseg):
-            continue
-        if any(_blocked(sg, ends) for sg in newseg[1:-1]) or _blocked(newseg[0], ends | set()) and len(newseg) > 1 and False:
-            continue
-        if any(_blocked(sg, ends) for sg in newseg):
-            continue
-        if _ncross(newseg, others) > base_x:
-            continue
+    if _st.one_jog(P, rr, others) is not None:
         _jogs.append(ref)
-        break
 ck("G20", not _jogs, f"没有多余的折（能拉直而没拉直 {len(_jogs)} 条）")
 for j_ in _jogs[:3]:
     print(f"        {j_}")
