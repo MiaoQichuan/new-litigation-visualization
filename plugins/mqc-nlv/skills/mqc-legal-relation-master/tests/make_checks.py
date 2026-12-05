@@ -198,8 +198,8 @@ expect(code == 0 and "判据：全部通过" in log, "长关系名不越出画�
 
 # ---- 八、图名不被关系名压住（G14）与本机环境的三条 ---------------------------------
 # 真实运行记录：一条从右下绕到左上的回环，关系名落在画布顶端与图名挤在一起，
-# 而当时 13 条判据全绿 —— 没有一条管「文字压文字」。G14 定为提示档：报出来，
-# 但不把整张图判成不合格（这类拥挤要靠挪关系名或换短图名解决，属版面取舍）。
+# 而当时 13 条判据全绿 —— 没有一条管「文字压文字」。G14 原定为提示档；
+# 2026-12-05 起判不过（博主事件里提示没人看，字压字的图被交了出去）。
 import re as _re8, glob as _glob8
 
 
@@ -240,7 +240,7 @@ else:
     _RG = os.path.join(HERE, "..", "scripts", "route_guard.py")
     _r8 = subprocess.run([sys.executable, _RG, _bad8], capture_output=True, text=True,
                          encoding="utf-8", errors="replace", env=ENV)
-    expect("WARN G14" in _r8.stdout, "关系名压住图名会被 G14 报出来（提示档）",
+    expect("FAIL G14" in _r8.stdout, "关系名压住图名会被 G14 判不过",
            _r8.stdout[-200:])
     # 不误报这一条要用**已知干净**的图来验：现出一张示例案的图。
     # （随手挑到的图可能本就有拥挤——仓库自带的 15 主体用例精简后就是一例，

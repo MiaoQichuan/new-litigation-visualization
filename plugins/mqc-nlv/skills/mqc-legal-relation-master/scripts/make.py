@@ -17,7 +17,7 @@ choice.json 就是 ask.py resolve 打印的那一行，风格与重点只认它�
 案件的主体与关系没变时直接复用：改标题、改备注、换风格、
 导出失败后重来，都不再重跑布局。
 """
-import sys, os, json, math, hashlib, argparse, shutil, subprocess, time
+import sys, os, re, json, math, hashlib, argparse, shutil, subprocess, time
 
 def _py(script):
     """给用户看的下一步命令：用脚本的真实路径，在哪个目录里照抄都能跑（0.9.8：SKILL.md 要求在用户的工作目录里运行）。"""
@@ -393,6 +393,22 @@ def get_layout(nodes, edges, out, relayout, shape="auto"):
 
 
 # ------------------------------------------------------------------ 渲染
+def fingerprint(base, files, style, guard_ok):
+    """交付指纹：每个交付文件的 SHA-256、所选风格、判据结论。
+
+    博主事件（2026-12-05）：交给律师的图里有手工改过、换过风格的，看不出来。
+    有了指纹，verify.py 一跑就知道交到手里的是不是本技能原样出的、判据过没过。
+    """
+    import hashlib
+    rec = {"skill": "mqc-legal-relation-master", "style": style, "guard_ok": bool(guard_ok), "files": {}}
+    for k, v in sorted(files.items()):
+        if isinstance(v, str) and os.path.isfile(v):
+            rec["files"][os.path.basename(v)] = hashlib.sha256(open(v, "rb").read()).hexdigest()
+    svgp = base + ".svg"
+    rec["files"][os.path.basename(svgp)] = hashlib.sha256(open(svgp, "rb").read()).hexdigest()
+    json.dump(rec, open(base + "-fingerprint.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
 def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
     """hot_n 是主体 id 集合，hot_e 是关系序号集合。"""
     from relation_core import rounded
@@ -440,15 +456,31 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
                  f'stroke="{RED if hot else LINE}" stroke-width="{SW_EMPH if hot else SW}"{ds} '
                  f'marker-end="url(#{"ar" if hot else "a"})"/>')
     labels = [e["label"] for e in edges]
+    # 标签放置模块按 9.5 号字算占位，图上却按 FS_LABEL（12 号）画，字比算的宽两成半，
+    # 密图里放好的标签会压到别的标签、贴上别的线（博主事件变体 E「发包给被告一施工」压「签订」）。
+    # 判据过得去的图不动（不改示例图）；判据不过、出图流程重试时才按实际字号算（LABEL_FIT）。
+    import label_place as _lp
+    _lp.FS = FS_LABEL if L.get("label_fit") else 9.5
     rr = [(rects[n["id"]][0] + OX, rects[n["id"]][1] + OY, NW, NH) for n in nodes]
-    lab, failed, _ = place(skel, labels, rr,
-                           priority=sorted(hot_e))
+    lab, failed, leads = place(skel, labels, rr,
+                               priority=sorted(hot_e))
+    # 引线：label_place 早就算好了「标签放远了时指回自己那条线的细线」，这里原先没画。
+    # 博主事件里长关系名被挤到远处、认不出是哪条线的（判据 G18），补救时画上。
+    # 判据全过的图不画，一个字节不动。
+    if L.get("label_fit"):
+        for i, ld in enumerate(leads or []):
+            if ld and lab[i]:
+                (lx0, ly0), (lx1, ly1) = ld
+                O.append(f'<line data-kind="leader" data-ref="{esc(edges[i]["from"] + "→" + edges[i]["to"]).replace(chr(34), "&quot;")}" '
+                         f'x1="{lx0:.1f}" y1="{ly0:.1f}" x2="{lx1:.1f}" y2="{ly1:.1f}" '
+                         f'stroke="{MUTED}" stroke-width="0.8" stroke-dasharray="2 2"/>')
     for i, l in enumerate(lab):
         if not l:
             continue
         hot = i in hot_e
         O.append(f'<text x="{l[0]:.0f}" y="{l[1]:.0f}" font-size="{FS_LABEL}" '
-                 f'fill="{RED if hot else MUTED}" text-anchor="{l[2]}">{esc(labels[i])}</text>')
+                 f'fill="{RED if hot else MUTED}" text-anchor="{l[2]}" data-kind="label" '
+                 f'data-ref="{esc(edges[i]["from"] + "→" + edges[i]["to"]).replace(chr(34), "&quot;")}">{esc(labels[i])}</text>')
     miss = [labels[i] for i, l in enumerate(lab) if not l]
     if miss:
         problems.append("关系名放不下，图上缺失：" + "、".join(miss))
@@ -615,15 +647,51 @@ def main():
     base = os.path.join(a.out, f"{slug}-{STYLE_SLUG[st]}")
     hot_n, hot_e = set(choice["emphasis"]["nodes"]), set(choice["emphasis"]["edges"])
     master = base + "-master.svg"
-    problems = render_svg(cf, nodes, edges, hot_n, hot_e, L, master)
-    svg = open(master, encoding="utf-8-sig").read()
-    svg = styles.guizang(svg, "graphviz_relation") if st == "歸藏风" else styles.ALL[st](svg)
-    open(base + ".svg", "w", encoding="utf-8").write(svg)
-    try:
-        os.remove(master)
-    except OSError as _e:          # 沙箱可能禁止删工作区内的文件（SAFE_DELETE_FAIL_CLOSED）
-        print(f"  中间文件没删成（{type(_e).__name__}），不影响交付：{os.path.basename(master)}")
-    gok, gres = guard_lib.check(base + ".svg")
+
+    def draw(LL):
+        pr = render_svg(cf, nodes, edges, hot_n, hot_e, LL, master)
+        svg = open(master, encoding="utf-8-sig").read()
+        svg = styles.guizang(svg, "graphviz_relation") if st == "歸藏风" else styles.ALL[st](svg)
+        # 风格写进产物：判据 G19 按它核配色，交出去的图换过颜色、不是所选风格，判不过。
+        # 博主事件（2026-12-05）里交出的几张图不是本技能按所选风格出的，当时没有任何东西能发现。
+        svg = re.sub(r"<svg\b", f'<svg data-nlv-style="{st}"', svg, count=1)
+        open(base + ".svg", "w", encoding="utf-8").write(svg)
+        try:
+            os.remove(master)
+        except OSError as _e:          # 沙箱可能禁止删工作区内的文件（SAFE_DELETE_FAIL_CLOSED）
+            print(f"  中间文件没删成（{type(_e).__name__}），不影响交付：{os.path.basename(master)}")
+        ok_, res_ = guard_lib.check(base + ".svg")
+        return pr, ok_, res_
+
+    problems, gok, gres = draw(L)
+    # 判据不过：由省到费逐档补救（repair.py）。全过的图不进这里，一个字节不动；
+    # 原图始终是候选，补救的图判不过的条数更多就不用，所以只会更好或相同。
+    L = dict(L, shape=a.shape)
+    if not gok and not L.get("repaired"):
+        import repair
+        best = (repair.key(gres, L), L, problems, gok, gres)
+        x0 = repair.crossings(gres)
+        print(f"  判据未过：{'、'.join(repair.fails(gres))}，开始补救……", flush=True)
+        t_r = time.time()
+        for tier, cands in repair.tiers(nodes, edges, L):
+            for M in cands:
+                pr, ok_, res_ = draw(M)
+                k = repair.key(res_, M)
+                # 交叉比原图多的不要：补救实测（2026-12-05）里换排法常拿一两处新交叉、三线挤一边
+                # 去换掉原来的毛病，是拿一种难看换另一种难看。
+                if repair.crossings(res_) > x0:
+                    continue
+                if k < best[0]:
+                    best = (k, M, pr, ok_, res_)
+            print(f"  　{tier}：{'全过' if best[3] else '仍未过 ' + '、'.join(repair.fails(best[4]))}"
+                  f"，交叉 {repair.crossings(best[4])}", flush=True)
+            # 全过、且交叉不比原图多，才停；交叉变多了就再往下一档找一张不多的（防改差）
+            if best[3] and repair.crossings(best[4]) <= x0:
+                break
+        L = dict(best[1], repaired=True)
+        problems, gok, gres = draw(L)      # 把选中的那张重新落盘
+        print(f"  补救用时 {time.time() - t_r:.1f}s")
+        json.dump(L, open(os.path.join(a.out, "layout.json"), "w", encoding="utf-8"), ensure_ascii=False)
     # 出哪几种：命令行 --formats > choice.json 里的 formats > 默认 SVG + PPTX。
     # 原来一律五种全出；PNG 在典型 Windows 上出不来（真实运行里连着几轮都卡在这），
     # 律师多数时候也只要 SVG 与 PPTX。
@@ -659,6 +727,7 @@ def main():
     open(base + "-checks.txt", "w", encoding="utf-8").write("\n".join(lines) + "\n")
     open(base + "-delivery.txt", "w", encoding="utf-8").write(text + "\n")
     provenance(cf, nodes, edges, os.path.join(a.out, f"{slug}-provenance.md"))
+    fingerprint(base, files, st, gok)
     trace_json(nodes, edges, base + "-trace.json")
     print()
     print(text)

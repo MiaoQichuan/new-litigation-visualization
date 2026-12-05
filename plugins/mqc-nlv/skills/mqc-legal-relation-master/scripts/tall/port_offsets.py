@@ -19,6 +19,10 @@ NW, NH = 140, 78
 OPP = {"L": "R", "R": "L", "T": "B", "B": "T"}
 
 
+# 端口按对端方位排（见 assign）。默认关：判据全过的图一个字节不动；判据不过时由 repair.py 打开重排。
+ORDER_BY_DIRECTION = False
+
+
 def side_len(side):
     return NW if side in "TB" else NH
 
@@ -72,6 +76,41 @@ def assign(pos, edges, pplan):
         free = [m for m in ms if m not in anchored]
         used = [o for _, o in fixed]
         # 其余端口在剩余空间里排：从中点向两侧找，与已钉死的隔开
+        if ORDER_BY_DIRECTION and free:
+            # 缪律师看图指出（2026-12-05）：同一边进出的几条线，左边来的却占了右边的端口，
+            # 一出模块就横穿另一条线。端口的左右（上下）次序要跟对端的方位一致。
+            axis = 0 if s in "TB" else 1
+            def _d(m):
+                i, role = m
+                other = edges[i][1] if role == "out" else edges[i][0]
+                return pos[other][axis] - pos[v][axis]
+            step = PORT_GAP / 2
+            slots = [0.0]
+            t = step
+            while t <= half:
+                slots += [t, -t]
+                t += step
+            neg = sorted([m for m in free if _d(m) < 0], key=lambda m: -_d(m))   # 离中线近的先占近处
+            pos_ = sorted([m for m in free if _d(m) >= 0], key=_d)
+            for grp, sign in ((pos_, 1), (neg, -1)):
+                for m in grp:
+                    best = None
+                    for c in slots:
+                        if c * sign < 0 or (c == 0 and sign < 0 and any(_d(x) >= 0 for x in free)):
+                            continue
+                        if all(abs(c - u) >= PORT_GAP for u in used):
+                            best = c
+                            break
+                    if best is None:
+                        for c in slots:
+                            if all(abs(c - u) >= PORT_GAP for u in used):
+                                best = c
+                                break
+                    if best is None:
+                        best = even_offsets(len(ms), s)[len(used) % len(ms)]
+                    used.append(best)
+                    placed[m] = best
+            free = []
         for m in free:
             best = None
             step = PORT_GAP / 2

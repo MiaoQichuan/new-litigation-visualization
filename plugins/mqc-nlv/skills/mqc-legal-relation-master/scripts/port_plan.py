@@ -128,6 +128,11 @@ def plan(pos, edges, verbose=False, max_relax=None):
     raise ValueError("放宽全部直连要求仍不可行")
 
 
+# 是否允许朝前的关系进直连占用的上下边（见第二轮）。排法搜索两种都试、按判据挑，
+# 所以这里只是开关，不是定论。
+SHARE_FORWARD = False
+
+
 def _plan_once(pos, edges, straight):
     """返回 PortPlan：{edge_index: (side_a, i_a, k_a, side_b, i_b, k_b)}。
 
@@ -162,6 +167,7 @@ def _plan_once(pos, edges, straight):
     # 那条本该直连的关系就对不齐了。
 
     # 第二轮：其余关系按方位取候选，容量满了换备选
+    shared = set()          # 进了直连占用侧的关系（见下）
     for i in range(n):
         if sides[i] is not None:
             continue
@@ -195,6 +201,23 @@ def _plan_once(pos, edges, straight):
                 continue
             pick = (sa, sb)
             break
+        # 回头路（2026-12-05 博主事件、随包示例案「实际施工」）：两端都朝前的那对侧
+        # 只因被直连占着就不许进，这条线只好从别的侧出去、绕过目标模块再折回来。
+        # 锁定侧的理由是 equal_k，而端口位置早已改由 port_offsets 决定：直连的端口
+        # 钉在中点，其余端口在中点两侧隔开 PORT_GAP 排（上下边长 140，中点两侧各放得下
+        # 两个），k 不等也对得齐。所以朝前的那对侧被锁、但该侧是上下边且容量够时，
+        # 让它进；左右边只有 48 高，中点之外放不下第二个端口，仍不许进。
+        if SHARE_FORWARD and pick is not None and forward(pick) < 2:
+            for sa, sb in pool:
+                if forward((sa, sb)) < 2:
+                    continue
+                if load[a][sa] >= CAP[sa] or load[b][sb] >= CAP[sb]:
+                    continue
+                if ((a, sa) in locked and sa not in "TB") or ((b, sb) in locked and sb not in "TB"):
+                    continue
+                pick = (sa, sb)
+                shared.add(i)
+                break
         if pick is None:
             free_a = [x for x in SIDES if load[a][x] < CAP[x] and (a, x) not in locked]
             free_b = [x for x in SIDES if load[b][x] < CAP[x] and (b, x) not in locked]
@@ -231,7 +254,10 @@ def _plan_once(pos, edges, straight):
         sa, sb = sides[i]
         ja, ka = idx[(i, a, sa)]
         jb, kb = idx[(i, b, sb)]
-        if ka != kb:
+        if ka != kb and not any(j in shared for j in range(n)
+                                if (sides[j][0] == sa and edges[j][0] == a) or (sides[j][1] == sa and edges[j][1] == a)
+                                or (sides[j][0] == sb and edges[j][0] == b) or (sides[j][1] == sb and edges[j][1] == b)):
+            # 有关系挤进了这条直连的侧：位置由 port_offsets 钉在中点，k 不等无妨
             raise ValueError(
                 f"关系 {a}→{b} 要求直连，但 {a}.{sa} 有 {ka} 个端口、"
                 f"{b}.{sb} 有 {kb} 个。equal_k 不成立，这是真实冲突。")

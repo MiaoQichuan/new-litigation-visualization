@@ -97,7 +97,7 @@ def read(svg):
     nodes, edges, texts = [], [], []
     stack = []            # 每层 g：(dx, dy, 是否主体组)
     cur = None            # 正在收集的主体
-    tok = re.compile(r"<(/?)(g|rect|path|text)\b([^>]*?)(/?)>(?:([^<]*)</text>)?", re.S)
+    tok = re.compile(r"<(/?)(g|rect|path|line|text)\b([^>]*?)(/?)>(?:([^<]*)</text>)?", re.S)
 
     def off():
         return (sum(a for a, _, _ in stack), sum(b for _, b, _ in stack))
@@ -134,6 +134,11 @@ def read(svg):
             edges.append(dict(pts=pts, dash=bool(a.get("stroke-dasharray")),
                               arrow="marker-end" in a, stroke=a.get("stroke", "#4B5563"),
                               sw=float(a.get("stroke-width", 1.3))))
+        elif tag == "line" and a.get("data-kind") == "leader":
+            # 引线（补救时才画，见 make.render_svg）：导出物里也是一条细线，计入走线条数
+            pts = [(float(a["x1"]) + ox, float(a["y1"]) + oy), (float(a["x2"]) + ox, float(a["y2"]) + oy)]
+            edges.append(dict(pts=pts, dash=True, arrow=False, stroke=a.get("stroke", "#6B7280"),
+                              sw=float(a.get("stroke-width", 0.8)), leader=True))
         elif tag == "text":
             item = dict(t=_html.unescape(re.sub(r"<[^>]+>", "", inner or "")), fs=float(a.get("font-size", 12)),
                         fill=a.get("fill", "#1F2933"),
