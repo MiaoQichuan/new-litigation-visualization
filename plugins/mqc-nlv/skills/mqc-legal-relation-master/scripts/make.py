@@ -667,6 +667,10 @@ def main():
             for M in cands:
                 pr, ok_, res_ = draw(M)
                 k = repair.key(res_, M)
+                # 交叉比原图多的不要：补救实测（2026-12-05）里换排法常拿一两处新交叉、三线挤一边
+                # 去换掉原来的毛病，是拿一种难看换另一种难看。
+                if repair.crossings(res_) > x0:
+                    continue
                 if k < best[0]:
                     best = (k, M, pr, ok_, res_)
             print(f"  　{tier}：{'全过' if best[3] else '仍未过 ' + '、'.join(repair.fails(best[4]))}"
