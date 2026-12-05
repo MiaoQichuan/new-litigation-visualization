@@ -15,6 +15,7 @@
   3 端口按方位排　同一边的几个端口，按对端在左在右排次序（port_offsets.ORDER_BY_DIRECTION）；
           缪律师看图指出：左边来的线占了右边的端口，一出模块就横穿另一条线
   4 换走法　同一排法，允许朝前的线进被直连占着的上下边（port_plan.SHARE_FORWARD）
+  6 小图穷举　排法总数不大时全排一遍粗分，取前几名精修（启发式会漏）
   5 换排法　同一网格及其转置，启发式求解取前几名，每个再做 1、2
 """
 import sys, os, importlib, time, itertools
@@ -22,6 +23,10 @@ import sys, os, importlib, time, itertools
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALT_TOPK = 4          # 第 4 档：每个网格取前 2×ALT_TOPK 个排法进池，池里按粗分精修前 3×ALT_TOPK 个
 ALT_BUDGET = 25.0     # 第 4 档最多花几秒（本机 9 个模块精修一个约 1 秒）
+
+
+ENUM_MAX = 400000     # 第 6 档：排法总数不超过这个才穷举（9 个模块放 3×3 共 36 万种，粗分本机约 4 秒）
+ENUM_TOP = 10         # 第 6 档：粗分前几个进精修
 
 
 def _canon(a, g):
@@ -158,6 +163,54 @@ def tiers(nodes, edges, L):
             pass
         return out
     yield "换排法", t4()
+
+    def t5():
+        """小图穷举：前一档启发式只从几个起点爬山，实测会漏掉不绕外围的排法
+        （江州变体 v3b：原型穷举 3×3 找得到零交叉、不出外围的，启发式找不到）。
+        只在排法总数不超过 ENUM_MAX 时做，粗分取前 ENUM_TOP 个精修。"""
+        out = []
+        try:
+            solver_nodes, E, d, optimize, _ = _geometry(nodes, edges, L)
+            from layout_solver import score as basic
+            import math
+            g = tuple(L["grid"])
+            n = len(nodes)
+            slots = [(r, c) for r in range(g[0]) for c in range(g[1])]
+            if math.perm(len(slots), n) > ENUM_MAX:
+                return out
+            ids = [x["id"] for x in solver_nodes]
+            seen, cand = set(), []
+            for perm in itertools.permutations(slots, n):
+                a = dict(zip(ids, perm))
+                cand.append((basic(a, solver_nodes, E), a))
+            cand.sort(key=lambda x: x[0])
+            picked = []
+            for c, a in cand:
+                k_ = _canon(a, g)
+                if k_ in seen:
+                    continue
+                seen.add(k_)
+                picked.append(a)
+                if len(picked) >= ENUM_TOP:
+                    break
+            t0 = time.time()
+            for a in picked:
+                if time.time() - t0 > ALT_BUDGET:
+                    break
+                for share in (False, True):
+                    old = _flags(optimize, share, True)
+                    try:
+                        M = _layout_from(L, a, d, optimize, E, d["fine"])
+                    except Exception:
+                        continue
+                    finally:
+                        _flags(optimize, *old)
+                    M, _ = _straight(M, edges)
+                    out.append(_with(M, label_fit=True))
+        except Exception:
+            pass
+        return out
+    yield "小图穷举", t5()
 
 
 def fails(gres):

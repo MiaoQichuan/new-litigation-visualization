@@ -462,8 +462,18 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
     import label_place as _lp
     _lp.FS = FS_LABEL if L.get("label_fit") else 9.5
     rr = [(rects[n["id"]][0] + OX, rects[n["id"]][1] + OY, NW, NH) for n in nodes]
-    lab, failed, _ = place(skel, labels, rr,
-                           priority=sorted(hot_e))
+    lab, failed, leads = place(skel, labels, rr,
+                               priority=sorted(hot_e))
+    # 引线：label_place 早就算好了「标签放远了时指回自己那条线的细线」，这里原先没画。
+    # 博主事件里长关系名被挤到远处、认不出是哪条线的（判据 G18），补救时画上。
+    # 判据全过的图不画，一个字节不动。
+    if L.get("label_fit"):
+        for i, ld in enumerate(leads or []):
+            if ld and lab[i]:
+                (lx0, ly0), (lx1, ly1) = ld
+                O.append(f'<line data-kind="leader" data-ref="{esc(edges[i]["from"] + "→" + edges[i]["to"]).replace(chr(34), "&quot;")}" '
+                         f'x1="{lx0:.1f}" y1="{ly0:.1f}" x2="{lx1:.1f}" y2="{ly1:.1f}" '
+                         f'stroke="{MUTED}" stroke-width="0.8" stroke-dasharray="2 2"/>')
     for i, l in enumerate(lab):
         if not l:
             continue

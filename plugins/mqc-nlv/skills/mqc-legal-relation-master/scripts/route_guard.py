@@ -519,6 +519,16 @@ for _m in re.finditer(r'<text([^>]*data-kind="label"[^>]*)>([^<]*)</text>', s):
     tw = _textw(txt, fs); left = x - tw / 2 if anc == "middle" else (x - tw if anc == "end" else x)
     b = (left, y - fs * 0.85, left + tw, y + fs * 0.2)
     own = min((_dbox(g, b) for g in _eseg.get(ref, [])), default=1e9)
+    # 有引线指回自己那条线的，归属看得出，按挨着算（引线另由 G17 式量法核：不穿别的线）
+    for _lm in re.finditer(r'<line data-kind="leader" data-ref="([^"]*)" x1="([\d.-]+)" y1="([\d.-]+)" '
+                           r'x2="([\d.-]+)" y2="([\d.-]+)"', s):
+        if _lm.group(1) != ref:
+            continue
+        p0 = (float(_lm.group(2)), float(_lm.group(3))); p1 = (float(_lm.group(4)), float(_lm.group(5)))
+        crossing = [g for r2, gs in _eseg.items() if r2 != ref for g in gs if _strt._seg_cross((p0, p1), g)] \
+            if "_strt" in globals() else []
+        if _dbox((p0, p0), b) < 10 and min(_dbox((p1, p1), (g[0][0] - .5, min(g[0][1], g[1][1]) - .5, g[0][0] + .5, max(g[0][1], g[1][1]) + .5)) if abs(g[0][0] - g[1][0]) < .5 else _dbox((p1, p1), (min(g[0][0], g[1][0]) - .5, g[0][1] - .5, max(g[0][0], g[1][0]) + .5, g[0][1] + .5)) for g in _eseg.get(ref, [])) < 3 and not crossing:
+            own = 0
     oth = min((_dbox(g, b) for r_, gs in _eseg.items() if r_ != ref for g in gs), default=1e9)
     if own > LAB_FAR and oth < own:
         _lost.append((txt[:14], round(own), round(oth)))
