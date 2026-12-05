@@ -456,11 +456,11 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
                  f'stroke="{RED if hot else LINE}" stroke-width="{SW_EMPH if hot else SW}"{ds} '
                  f'marker-end="url(#{"ar" if hot else "a"})"/>')
     labels = [e["label"] for e in edges]
-    # 标签放置模块原按 9.5 号字算占位，图上却按 FS_LABEL（12 号）画，字比算的宽两成半，
-    # 于是放好的标签在图上压到别的标签、贴上别的线（博主事件变体 E「发包给被告一施工」压「签订」）。
-    # 2026-12-05 起按实际字号算。
+    # 标签放置模块按 9.5 号字算占位，图上却按 FS_LABEL（12 号）画，字比算的宽两成半，
+    # 密图里放好的标签会压到别的标签、贴上别的线（博主事件变体 E「发包给被告一施工」压「签订」）。
+    # 判据过得去的图不动（不改示例图）；判据不过、出图流程重试时才按实际字号算（LABEL_FIT）。
     import label_place as _lp
-    _lp.FS = FS_LABEL
+    _lp.FS = FS_LABEL if L.get("label_fit") else 9.5
     rr = [(rects[n["id"]][0] + OX, rects[n["id"]][1] + OY, NW, NH) for n in nodes]
     lab, failed, _ = place(skel, labels, rr,
                            priority=sorted(hot_e))

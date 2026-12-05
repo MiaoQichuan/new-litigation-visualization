@@ -394,37 +394,109 @@ else:
     print(f"  {'OK  ' if cn == 0 else 'WARN'} G6  横断交叉 {cn} 处"
           + ("（零交叉）" if cn == 0 else "（可接受，但越少越好）"))
 
-# G16　线不走回头路
+# G16　线不跑到所有模块的外围之外
 #
-# 博主事件（2026-12-05）与随包建设工程示例：一条线从目标模块旁边经过，再折回来从顶上进去；
-# 原告到《钢材买卖合同》那条更是先往上翻过整张图，再从左边下来。15 条判据全绿。
-# 量法：线的实际长度减去起点到终点的横纵距离之和，就是「回头路」的长度。
-# 只朝一个方向前进的阶梯线（含正常的 L 形、Z 形）回头路为 0。
-# 阈值 80 像素：19 道考题实测，回头路非零的线分两群——27 到 61 像素是出口错位造成的
-# 小折，97 像素以上是看得出的绕行（逐张看图核过：江州 qc 的「以项目部名义签订」141、
-# 原告「卖方」277，变体 E 的恒信到钢材合同 97），中间无值。
-BACK_FAR = 80
+# 博主事件（2026-12-05）：原告到《钢材买卖合同》那条「卖方」先往上翻过整张图、贴着图名，
+# 再从最左边下来；变体 E 的「负责……具体施工」沿着图顶绕了一整圈。这类线跑出了全部模块
+# 围成的范围，整张图像被一根线箍住。随包示例案那条「实际施工」虽然也绕，却走在模块之间的空处，
+# 图形仍是田字，缪律师看过认为是好图——绕不绕不是标准，跑没跑出外围才是。
+# 量法：全部模块的外接框，线段离开这个框超过 OUT_MARGIN 像素即算。
+OUT_MARGIN = 20
 _node = {}
 for _m in re.finditer(r'<g data-role="node" data-ref="([^"]+)"[^>]*>\s*<rect data-kind="node" x="([\d.]+)" '
                       r'y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', s):
     _node[_m.group(1)] = tuple(float(_m.group(k)) for k in range(2, 6))
-_far, _jog = [], []
-for _m in re.finditer(r'data-kind="edge" data-ref="([^"]*)" d="(M [^"]+)"', s):
-    ref, d = _m.group(1), _m.group(2)
-    _pp = parse(d)
-    if not _pp:
+_epaths = [(m.group(1), m.group(2)) for m in re.finditer(r'data-kind="edge" data-ref="([^"]*)" d="(M [^"]+)"', s)]
+_out = []
+if _node:
+    _bx0 = min(v[0] for v in _node.values()); _by0 = min(v[1] for v in _node.values())
+    _bx1 = max(v[0] + v[2] for v in _node.values()); _by1 = max(v[1] + v[3] for v in _node.values())
+    for ref, d in _epaths:
+        far = max((max(_bx0 - x, x - _bx1, _by0 - y, y - _by1) for sg in parse(d) for x, y in sg), default=0)
+        if far > OUT_MARGIN:
+            _out.append((ref, round(far)))
+ck("G16", not _out, f"线不跑出全部模块的外围（跑出 {len(_out)} 条）")
+for o_ in _out[:3]:
+    print(f"        {o_[0]} 跑出外围 {o_[1]} 像素")
+
+# G20　没有多余的折
+#
+# 缪律师看图指出（2026-12-05，江州奇川风稿）：《钢材买卖合同》到滨江花园一期工程那条线
+# 先往上折一下再往右、往下，沿原高度直接往右再往下就行；城投到总承包合同那条同样多折一下。
+# 量法：线上任一段，若它前后两段平行，把它去掉、后面的线平移到前一段的位置上——
+# 出线与进线的方向不变、平移后的线不穿任何模块、不新增交叉——就是能拉直而没拉直的折。
+# 出口、入口的方向必须保持，所以随包示例案那条从顶上进「涉案工程」的线拉不直，不算。
+def _corners(d):
+    sg = parse(d)
+    if not sg:
+        return []
+    pts = [sg[0][0]]
+    for (p0, p1), (q0, q1) in zip(sg, sg[1:]):
+        if abs(p0[0] - p1[0]) < .5:          # 竖段接横段：拐点取竖段的 x、横段的 y
+            pts.append((p0[0], q0[1]))
+        else:
+            pts.append((q0[0], p0[1]))
+    pts.append(sg[-1][1])
+    return pts
+_rects_all = list(_node.items())
+def _blocked(seg, skip):
+    (x0, y0), (x1, y1) = seg
+    lx, hx = sorted((x0, x1)); ly, hy = sorted((y0, y1))
+    for k, (rx, ry, rw, rh) in _rects_all:
+        if k in skip:
+            continue
+        if lx < rx + rw + 3 and hx > rx - 3 and ly < ry + rh + 3 and hy > ry - 3:
+            return True
+    return False
+def _ncross(segs_a, others):
+    n = 0
+    for a_ in segs_a:
+        for b_ in others:
+            (ax0, ay0), (ax1, ay1) = a_; (bx0, by0), (bx1, by1) = b_
+            av, bv = abs(ax0 - ax1) < .5, abs(bx0 - bx1) < .5
+            if av == bv:
+                continue
+            if av: vx, vy0, vy1 = ax0, *sorted((ay0, ay1)); hy, hx0, hx1 = by0, *sorted((bx0, bx1))
+            else:  vx, vy0, vy1 = bx0, *sorted((by0, by1)); hy, hx0, hx1 = ay0, *sorted((ax0, ax1))
+            n += hx0 < vx < hx1 and vy0 < hy < vy1
+    return n
+_jogs = []
+for ref, d in _epaths:
+    P = _corners(d)
+    if len(P) < 4:
         continue
-    ln = sum(abs(q[0] - p[0]) + abs(q[1] - p[1]) for p, q in _pp)
-    back = ln - (abs(_pp[-1][1][0] - _pp[0][0][0]) + abs(_pp[-1][1][1] - _pp[0][0][1]))
-    if back > BACK_FAR:
-        _far.append((ref, round(back)))
-    elif back > 1:
-        _jog.append((ref, round(back)))
-ck("G16", not _far, f"线不走回头路（绕行 {len(_far)} 条，回头路超过 {BACK_FAR} 像素算绕行）")
-for f_ in _far[:3]:
-    print(f"        {f_[0]} 回头路 {f_[1]} 像素")
-if _jog:
-    print(f"  WARN G16b 小折 {len(_jog)} 条（回头路不足 {BACK_FAR} 像素，出口错位所致）")
+    ends = set(ref.split("→")) if "→" in ref else set()
+    others = [sg for r2, d2 in _epaths if r2 != ref for sg in parse(d2)]
+    base_x = _ncross(list(zip(P, P[1:])), others)
+    for i in range(1, len(P) - 2):
+        a0, a1, b1, c1 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        horiz_a = abs(a0[1] - a1[1]) < .5
+        # 去掉 a1→b1 这一段：其后的点沿该段方向平移回前一段的位置
+        dx, dy = a1[0] - b1[0], a1[1] - b1[1]
+        Q = P[:i + 1] + [(x + dx, y + dy) for x, y in P[i + 2:]]
+        Q[-1] = P[-1]                               # 终点（入口）不能动
+        # 最后一段被拉长或缩短即可，方向必须与原来一致
+        if len(Q) < 2:
+            continue
+        lo, ln_ = P[-2], P[-1]; qo = Q[-2]
+        same_dir = (ln_[0] - lo[0]) * (ln_[0] - qo[0]) >= 0 and (ln_[1] - lo[1]) * (ln_[1] - qo[1]) >= 0
+        if not same_dir or (abs(Q[-1][0] - Q[-2][0]) > .5 and abs(Q[-1][1] - Q[-2][1]) > .5):
+            continue
+        Q2 = [q for j, q in enumerate(Q) if j == 0 or abs(q[0] - Q[j - 1][0]) + abs(q[1] - Q[j - 1][1]) > .5]
+        newseg = list(zip(Q2, Q2[1:]))
+        if any(abs(x0 - x1) > .5 and abs(y0 - y1) > .5 for (x0, y0), (x1, y1) in newseg):
+            continue
+        if any(_blocked(sg, ends) for sg in newseg[1:-1]) or _blocked(newseg[0], ends | set()) and len(newseg) > 1 and False:
+            continue
+        if any(_blocked(sg, ends) for sg in newseg):
+            continue
+        if _ncross(newseg, others) > base_x:
+            continue
+        _jogs.append(ref)
+        break
+ck("G20", not _jogs, f"没有多余的折（能拉直而没拉直 {len(_jogs)} 条）")
+for j_ in _jogs[:3]:
+    print(f"        {j_}")
 
 # G17　线不穿过文字
 #
