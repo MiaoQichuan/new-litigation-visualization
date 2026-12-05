@@ -440,6 +440,11 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
                  f'stroke="{RED if hot else LINE}" stroke-width="{SW_EMPH if hot else SW}"{ds} '
                  f'marker-end="url(#{"ar" if hot else "a"})"/>')
     labels = [e["label"] for e in edges]
+    # 标签放置模块原按 9.5 号字算占位，图上却按 FS_LABEL（12 号）画，字比算的宽两成半，
+    # 于是放好的标签在图上压到别的标签、贴上别的线（博主事件变体 E「发包给被告一施工」压「签订」）。
+    # 2026-12-05 起按实际字号算。
+    import label_place as _lp
+    _lp.FS = FS_LABEL
     rr = [(rects[n["id"]][0] + OX, rects[n["id"]][1] + OY, NW, NH) for n in nodes]
     lab, failed, _ = place(skel, labels, rr,
                            priority=sorted(hot_e))
@@ -448,7 +453,8 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
             continue
         hot = i in hot_e
         O.append(f'<text x="{l[0]:.0f}" y="{l[1]:.0f}" font-size="{FS_LABEL}" '
-                 f'fill="{RED if hot else MUTED}" text-anchor="{l[2]}">{esc(labels[i])}</text>')
+                 f'fill="{RED if hot else MUTED}" text-anchor="{l[2]}" data-kind="label" '
+                 f'data-ref="{esc(edges[i]["from"] + "→" + edges[i]["to"]).replace(chr(34), "&quot;")}">{esc(labels[i])}</text>')
     miss = [labels[i] for i, l in enumerate(lab) if not l]
     if miss:
         problems.append("关系名放不下，图上缺失：" + "、".join(miss))
