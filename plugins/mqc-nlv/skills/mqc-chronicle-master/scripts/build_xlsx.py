@@ -90,6 +90,10 @@ for j,(h,wd) in enumerate(COLS,1):
     c.alignment=Alignment(horizontal="center",vertical="center",wrap_text=True)
     c.border=BORD_H
     ws.column_dimensions[get_column_letter(j)].width=wd
+# 事实编号放在列表之外的一列，隐藏：律师看不到、筛选不带它，程序可以按它核对「同一件事同一编号」
+IDC=len(COLS)+1
+ws.cell(row=HR,column=IDC,value="事实编号")
+ws.column_dimensions[get_column_letter(IDC)].hidden=True
 ws.freeze_panes=f"B{HR+1}"        # 冻列头一行加编号一列，与庭审对抗图大师一致
 ws.row_dimensions[HR].height=30
 
@@ -105,6 +109,7 @@ for i,r in enumerate(D["rows"],start=HR+1):
         c.alignment=Alignment(vertical="top",wrap_text=True,
                               horizontal="center" if j in (1,2,7,10,11,12) else "left")
         c.border=BORD
+    if r.get("fid"): ws.cell(row=i,column=IDC,value=r["fid"])
     ws.row_dimensions[i].height=None
 
 n=len(D["rows"])+HR

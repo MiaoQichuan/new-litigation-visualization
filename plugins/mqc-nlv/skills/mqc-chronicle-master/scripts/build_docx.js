@@ -1,6 +1,6 @@
 const fs=require('fs');
 const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,
-       ShadingType,BorderStyle,HeadingLevel,VerticalAlign,LevelFormat,convertMillimetersToTwip}=require('docx');
+       ShadingType,BorderStyle,HeadingLevel,VerticalAlign,LevelFormat,convertMillimetersToTwip,Bookmark}=require('docx');
 const IN=process.argv[2]||'渲染输入.json', OUT=process.argv[3]||'案件大事记-未后处理.docx';
 const D=JSON.parse(fs.readFileSync(IN,'utf8'));
 
@@ -25,7 +25,10 @@ const rows=[new TableRow({tableHeader:true,children:HEAD.map((h,i)=>
 D.rows.forEach((r,idx)=>{
   const np=(r.note_parts&&r.note_parts.length)?r.note_parts:[""];
   rows.push(new TableRow({children:[
-    cell([para(String(idx+1),{align:AlignmentType.CENTER})],COLS[0]),
+    // 序号格里放一个书签，名字是事实编号：不打印、不显示，供「同一件事同一编号」程序核对
+    cell([r.fid?new Paragraph({alignment:AlignmentType.CENTER,spacing:{line:240,lineRule:"auto",before:0,after:0,beforeLines:0,afterLines:0},
+          children:[new Bookmark({id:r.fid,children:[run(String(idx+1))]})]})
+         :para(String(idx+1),{align:AlignmentType.CENTER})],COLS[0]),
     cell([para(r.date,{align:AlignmentType.CENTER})],COLS[1]),
     cell([para(r.item,{bold:true,align:AlignmentType.BOTH})],COLS[2]),           // 只把事项标题加黑
     cell([para(r.content,{align:AlignmentType.BOTH})],COLS[3]),

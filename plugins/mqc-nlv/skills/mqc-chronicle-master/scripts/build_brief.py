@@ -146,6 +146,13 @@ def text_w(s, fs):
     return sum(cw(c, fs) for c in str(s))
 
 
+def _tail(line):
+    """行尾要整体挪动的那一段：行尾是数字串（含千分位、小数点、百分号）就整串，否则一个字。
+    挪断点时一次挪一个字，会把「12,345,678.90元」挪成「12,345,678. / 90元」（体检 2026-12-04）。"""
+    m = re.search(r"[0-9A-Za-z][0-9A-Za-z.,:%\-/]*$", line)
+    return m.group(0) if m else line[-1:]
+
+
 def wrap(s, width, fs):
     s = str(s)
     out, cur, acc = [], "", 0.0
@@ -172,16 +179,17 @@ def wrap(s, width, fs):
         moved = False
         for _k in range(1, len(out)):
             while (out[_k] and out[_k][0] in _NO_START
-                   and out[_k - 1] and len(out[_k - 1]) > 1):
-                out[_k] = out[_k - 1][-1] + out[_k]
-                out[_k - 1] = out[_k - 1][:-1]
+                   and out[_k - 1] and len(out[_k - 1]) > len(_tail(out[_k - 1]))):
+                _t = _tail(out[_k - 1])
+                out[_k] = _t + out[_k]
+                out[_k - 1] = out[_k - 1][:-len(_t)]
                 moved = True
         # 复核宽度：超宽的行把尾部推到下一行
         _k = 0
         while _k < len(out):
-            while len(out[_k]) > 1 and text_w(out[_k], fs) > width:
-                tail = out[_k][-1]
-                out[_k] = out[_k][:-1]
+            while len(out[_k]) > len(_tail(out[_k])) and text_w(out[_k], fs) > width:
+                tail = _tail(out[_k])
+                out[_k] = out[_k][:-len(tail)]
                 if _k + 1 < len(out):
                     out[_k + 1] = tail + out[_k + 1]
                 else:
@@ -192,8 +200,11 @@ def wrap(s, width, fs):
             break
     out = [x for x in out if x]
     # 避孤字：末行只剩一两个字时从上一行借，否则上一行被拉满、末行吊着一个「》」
-    while len(out) >= 2 and len(out[-1]) <= 2 and len(out[-2]) > 3:
-        out[-1] = out[-2][-1] + out[-1]; out[-2] = out[-2][:-1]
+    while len(out) >= 2 and len(out[-1]) <= 2 and len(out[-2]) > 3 + len(_tail(out[-2])) - 1:
+        _t = _tail(out[-2])
+        if text_w(_t + out[-1], fs) > width:
+            break
+        out[-1] = _t + out[-1]; out[-2] = out[-2][:-len(_t)]
     return out or [""]
 
 
@@ -259,6 +270,7 @@ class Row:
 
     def __init__(self, no, r):
         self.no = no
+        self.fid = r.get("fid")       # 事实编号：只进 data-id，不画出来
         # 简表是呈报件，不带内部标记（本程序新证据、读图转写未经逐字核验），
         # 也不带来源与关联——那些在 Word 交付版与 Excel 母表上保留，红线仍然守住。
         # 每格存的是段落表：段落之间是并列关系，段落内部才是折行
@@ -286,6 +298,19 @@ class Row:
             f"B3 主要内容没停在句读上，是半句话：…{_got[-14:]}"
         n = max(sum(len(p) for p in c) for c in self.cells)
         self.h = max(ROW_MIN, 2 * ROW_PAD + n * LH)
+        # 简表少取了哪几句，要让律师知道（体检 2026-12-04：说理留下、结论被截掉，
+        # 句末补的句号让它看起来是完整的一句）。简表本身仍是呈报件、不带「节录」字样，
+        # 截掉的部分列在出图时打印的「简表节录清单」与输出目录里的同名文件，交付前由律师过目。
+        _raw = str(r.get("content", "")).strip()
+        _kept = "".join("".join(self.cells[3][0]).split()).rstrip("。")
+        _i, _j = 0, 0
+        _flat = [c for c in _raw]
+        while _i < len(_flat) and _j < len(_kept):     # 按去空白后的前缀对回原文位置
+            if _flat[_i].isspace():
+                _i += 1; continue
+            _i += 1; _j += 1
+        self.omitted = _raw[_i:].lstrip("，、：；;,。 　") if _kept else ""
+        self.item = str(r.get("item", ""))
 
 
 TITLE_H = 230
@@ -356,11 +381,15 @@ def render_page(D, page, idx, total, first, box_top, box_bot):
             chip(o, MARGIN + ROW_PAD, y + GROUP_PAD, b[1])
             continue
         row = b[1]
+        if row.fid:
+            o.append(f'<g data-id="{esc(row.fid)}">')
         for ci, (paras, cx) in enumerate(zip(row.cells, xs)):
             # 主要内容按正文段落排：一律左起、右侧除末行外都对齐，不居中——
             # 居中会让这一列每行的左边界都不一样，整列看着是散的
             cell(o, paras, cx, COLS[ci][1], y, row.h, FS_BODY,
                  INK if ci == 2 else INK2, bold=(ci == 2), para_mode=(ci == 3))
+        if row.fid:
+            o.append("</g>")
         if (y, b) != page[-1]:
             o.append(f'<line x1="{MARGIN + 16}" y1="{y + row.h}" x2="{W - MARGIN - 16}" '
                      f'y2="{y + row.h}" stroke="{LINE_SOFT}" stroke-width="2"/>')
@@ -444,6 +473,18 @@ def build(src, outdir):
           f"（{'按争点分组' if grouped else '按时序平铺'}）")
     for p in out:
         print(f"        {p}")
+    cut = [b for k, b in blocks if k == "row" and b.omitted]
+    if cut:
+        key = re.compile(r"不予|驳回|支持|判令|判决|应当|应向|赔偿|返还|支付|逾期|违约|但")
+        lines = [f"简表节录清单：{len(cut)} 条主要内容在简表上只取了前几句，全文在 Word 大事记与 Excel 母表同一序号。",
+                 "截掉的部分含结论性用语（标 ★）的，交付前请确认简表上留下的句子不会让人读反。", ""]
+        for b in cut:
+            mark = "★ " if key.search(b.omitted) else "  "
+            lines.append(f"{mark}序号 {b.no}（{b.item}）简表未载：{b.omitted}")
+        open(os.path.join(outdir, "简表节录清单.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+        print("  " + lines[0])
+        for l in lines[3:]:
+            print("    " + l)
     return out
 
 

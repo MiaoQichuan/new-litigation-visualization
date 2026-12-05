@@ -291,12 +291,13 @@ def wrap(s, fs, width):
     不能断成「…受」「托人」。拉丁词整词不拆。
     """
     import re
-    toks = re.findall(r"[^\s/、，,；;]+[\s/、，,；;]*|[\s/、，,；;]+", s)
+    # 数字串整串不拆：千分位逗号不算分隔处（体检 2026-12-04：「12,345, / 678.90元」）。
+    toks = re.findall(r"(?:\d+(?:[,.:/\-]\d+)*%?|[^\s/、，,；;])+[\s/、，,；;]*|[\s/、，,；;]+", s)
     lines, cur = [], ""
 
     def push_long(tok):
         nonlocal cur
-        for ch in re.findall(r"[A-Za-z0-9.&'\-]+\s*|.", tok):
+        for ch in re.findall(r"\d+(?:[,.:/\-]\d+)*%?\s*|[A-Za-z0-9.&'\-]+\s*|.", tok):
             if text_w(cur + ch, fs) <= width or not cur.strip():
                 cur += ch
             else:
@@ -330,6 +331,7 @@ def wrap(s, fs, width):
             lines[_k] = lines[_k][1:]
     lines = [x for x in lines if x]
     if (len(lines) >= 2 and len(lines[-1]) == 1 and len(lines[-2]) > 2
+            and not (lines[-2][-1].isascii() and lines[-2][-1].isalnum())
             and text_w(lines[-2][-1] + lines[-1], fs) <= width - 8):
         lines[-1] = lines[-2][-1] + lines[-1]
         lines[-2] = lines[-2][:-1]

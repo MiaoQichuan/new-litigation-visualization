@@ -30,13 +30,19 @@ def text_w(t, fs):
 
 def wrap_w(t, maxw, fs):
     """G2 按可用宽度贪心折行，只折不截。"""
+    # 数字串整串不拆（体检 2026-12-04：「转账7960 / 39.55元」读起来是另一个数）。
+    # 一个数本身比栏宽还宽时才逐字断。
+    import re as _re
     out, cur, w = [], "", 0.0
-    for ch in t:
-        cw = fs if ord(ch) > 0x2E80 else fs*0.5
-        if w + cw > maxw and cur:
-            out.append(cur); cur, w = ch, cw
-        else:
-            cur += ch; w += cw
+    for tok in _re.findall(r"\d+(?:[,.:/\-]\d+)*%?|.", t, _re.S):
+        tw = text_w(tok, fs)
+        parts = list(tok) if (len(tok) > 1 and tw > maxw) else [tok]
+        for ch in parts:
+            cw = text_w(ch, fs)
+            if w + cw > maxw and cur:
+                out.append(cur); cur, w = ch, cw
+            else:
+                cur += ch; w += cw
     if cur: out.append(cur)
     # 收尾标点不落行首（避头），末行不留孤字。两条都只挪断点、不改字，
     # 照录原文的纪律不受影响。同类毛病在法律关系图大师的真实运行里出现过：
@@ -47,7 +53,8 @@ def wrap_w(t, maxw, fs):
             out[_k - 1] += out[_k][0]
             out[_k] = out[_k][1:]
     out = [x for x in out if x]
-    if len(out) >= 2 and len(out[-1]) == 1 and len(out[-2]) > 2:
+    if (len(out) >= 2 and len(out[-1]) == 1 and len(out[-2]) > 2
+            and not (out[-2][-1].isascii() and out[-2][-1].isalnum())):
         out[-1] = out[-2][-1] + out[-1]
         out[-2] = out[-2][:-1]
     return out or [""]

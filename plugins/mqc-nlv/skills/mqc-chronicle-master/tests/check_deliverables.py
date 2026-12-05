@@ -105,7 +105,11 @@ ck("X7", all(_date_ok(ws2.cell(row=i,column=2)) for i in range(HR+1,HR+1+N)),
    "日期格的数字部分走新罗马（仅到月/区间档带中文标注，按混排判）")
 txt=re.sub(r'<[^>]+>','',sh)
 bad=re.findall(r'[\u4e00-\u9fff][ \u00a0]+[A-Za-z0-9]|[A-Za-z0-9][ \u00a0]+[\u4e00-\u9fff]',txt)
-ck("X8", not bad, f"中英文之间无空格（实得 {bad[:3]}）")
+# 照录豁免：主要内容是照录原文（规范第五十一条），原文里本来就有的空格不算排版错误。
+# 只豁免在某一行 content 里原样出现的片段；事项、来源等程序生成的文字仍照查。
+_verbatim=[r.get("content") or "" for r in D["rows"]]
+bad=[b for b in bad if not any(b in v for v in _verbatim)]
+ck("X8", not bad, f"中英文之间无空格，照录原文中的空格除外（实得 {bad[:3]}）")
 ck("X9", all(ws2.cell(row=i,column=11).value in ("有书证","仅当事人陈述") for i in range(HR+1,HR+1+N)), "每行证据状态非空")
 ck("X10", all(ws2.cell(row=i,column=6).value for i in range(HR+1,HR+1+N)), "每行都挂来源，一条不漏")
 # 底稿有主体的行，母表第 3 列就得有主体。这一列曾经整列是空的，
@@ -113,6 +117,20 @@ ck("X10", all(ws2.cell(row=i,column=6).value for i in range(HR+1,HR+1+N)), "每�
 _want=[k for k,r in enumerate(D["rows"]) if str(r.get("parties","")).strip()]
 ck("X11", all(ws2.cell(row=HR+1+k,column=3).value for k in _want),
    f"渲染输入里有主体的行，母表主体列不得为空（应有 {len(_want)} 行）")
+
+# 事实编号随行（V0 底稿接入）：编号不显示，只作标识，供「同一件事同一编号」程序核对。
+# 渲染输入没带编号的（旧底稿）不判。
+_fids=[r.get("fid") for r in D["rows"]]
+if all(_fids):
+    _ic=next((c.column for c in ws2[HR] if c.value=="事实编号"),None)
+    _got=[ws2.cell(row=HR+1+k,column=_ic).value for k in range(N)] if _ic else []
+    _hid=bool(_ic) and ws2.column_dimensions[ws2.cell(row=HR,column=_ic).column_letter].hidden
+    ck("X12", _got==_fids and _hid and _ic>len([c for c in ws2[HR] if c.value])-1,
+       f"母表每行带事实编号，放在列表之外的隐藏列（实得 {_got[:3]}，隐藏 {_hid}）")
+    if os.path.exists(DOCX):
+        _dx=zipfile.ZipFile(DOCX).read("word/document.xml").decode("utf-8")
+        _bm=re.findall(r'<w:bookmarkStart[^>]*w:name="([^"]+)"',_dx)
+        ck("W18", _bm==_fids, f"Word 每行序号格带书签，名字是事实编号，顺序与行一致（实得 {_bm[:3]}）")
 
 print()
 print("全部通过" if not FAIL else f"未通过：{FAIL}")

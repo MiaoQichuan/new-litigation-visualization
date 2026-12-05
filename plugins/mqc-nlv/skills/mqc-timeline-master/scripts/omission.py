@@ -148,12 +148,48 @@ def _meaningful(seg, shown_dates=None):
         rest = _TRIVIAL.sub("", rest)
     else:
         rest = _TRIVIAL.sub("", _DATE.sub("", seg))
-    rest = re.sub(r"^[的了于向在对与和及并已将就把被由从其该此]+|[的了于向在对与和及并已将就把被由从其该此]+$",
+    # 只剩虚字（的、了、于、向……）不算遗漏；但「及」「和」「与」「并」不在此列：
+    # 删掉并列连词会把并列读成修饰（「货款及利息」→「货款利息」），要披露。
+    rest = re.sub(r"^[的了于向在对已将就把被由从其该此]+|[的了于向在对已将就把被由从其该此]+$",
                   "", rest)
     # 期间的起止（「2020年1月1日至2021年6月30日」）画在轴上：去掉日期后只剩连接词的不算
     if re.fullmatch(r"[至到起止~～]*", rest):
         return ""
     return rest
+
+
+# ---- 改变意思的删字：删的是一两个字，意思却反了 -------------------------------
+# 体检（2026-12-04）：10 例只删几个字的卡片全部是原句的子序列，子序列检查一例不拦；
+# 未上图披露也只把其中 1 例列为「交付前须确认」：删「未」「不予」「部分」「仅」「原告主张」
+# 都只写进索引，删一个「及」连披露都没有。这类删法的特征是**被删的片段很短**，
+# 长片段本来就整段披露了。所以短片段（去标点后不超过 6 个字）单独查三类，命中即须确认：
+#   否定与范围（未、不予、部分、仅……）—— 删了意思反转或范围变了；
+#   归属（主张、称、认为……）—— 删了，一方的说法变成了事实；
+#   并列连词（及、和、与、或）—— 删了，「货款及利息」变成「货款利息」；
+# 另外，被删的若只是数字（金额或日期里的一位），一律须确认：数被删掉一位就是另一个数。
+SHORT_SEG = 6
+SHORT_TERMS = [
+    ("否定与范围", ["不予", "尚未", "并未", "没有", "部分", "全部", "未", "不", "无", "非", "否", "没", "仅", "只", "均", "尚"]),
+    ("归属", ["诉称", "辩称", "主张", "认为", "陈述", "声称", "自认", "称"]),
+    ("并列", ["及", "和", "与", "或", "以及", "并且"]),
+]
+
+
+def short_hits(seg):
+    """短片段里改变意思的删字。只看短片段：长片段整段披露，再逐字报只会报到没人看。"""
+    t = _TRIVIAL.sub("", _norm(seg))
+    if not t or len(t) > SHORT_SEG:
+        return []
+    if re.fullmatch(r"[\d０-９.,，]+", t):
+        return [("数字被删", t)]
+    # 常见复合词里的这些字不表示否定或归属，去掉再查，免得白白多确认一次
+    t = re.sub(r"不动产|[名简统尊号]称|无锡", "", t)
+    hits = []
+    for cat, words in SHORT_TERMS:
+        for w in words:
+            if w in t and not any(w in h[1] for h in hits):
+                hits.append((cat, w))
+    return hits
 
 
 def key_hits(text):
@@ -200,6 +236,11 @@ def review_event(eid, shown, source, body=None, items=None, attrib=None, shown_d
         rec["body_dropped"] = dropped
     # 逐段扫，不拼起来扫：拼接会在两段的接缝上凑出原句里并不相连的词
     hits, seen = [], set()
+    for seg in rec["omitted"]:
+        for h in short_hits(seg):
+            if (h[0], h[1]) not in seen:
+                seen.add((h[0], h[1]))
+                hits.append(h)
     for seg in rec["omitted"] + ([rec["body_dropped"]] if rec["body_dropped"] else []):
         for h in key_hits(seg):
             if h[1] not in seen:
