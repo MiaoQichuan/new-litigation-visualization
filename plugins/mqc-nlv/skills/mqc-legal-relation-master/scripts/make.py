@@ -17,7 +17,7 @@ choice.json 就是 ask.py resolve 打印的那一行，风格与重点只认它�
 案件的主体与关系没变时直接复用：改标题、改备注、换风格、
 导出失败后重来，都不再重跑布局。
 """
-import sys, os, json, math, hashlib, argparse, shutil, subprocess, time
+import sys, os, re, json, math, hashlib, argparse, shutil, subprocess, time
 
 def _py(script):
     """给用户看的下一步命令：用脚本的真实路径，在哪个目录里照抄都能跑（0.9.8：SKILL.md 要求在用户的工作目录里运行）。"""
@@ -393,6 +393,22 @@ def get_layout(nodes, edges, out, relayout, shape="auto"):
 
 
 # ------------------------------------------------------------------ 渲染
+def fingerprint(base, files, style, guard_ok):
+    """交付指纹：每个交付文件的 SHA-256、所选风格、判据结论。
+
+    博主事件（2026-12-05）：交给律师的图里有手工改过、换过风格的，看不出来。
+    有了指纹，verify.py 一跑就知道交到手里的是不是本技能原样出的、判据过没过。
+    """
+    import hashlib
+    rec = {"skill": "mqc-legal-relation-master", "style": style, "guard_ok": bool(guard_ok), "files": {}}
+    for k, v in sorted(files.items()):
+        if isinstance(v, str) and os.path.isfile(v):
+            rec["files"][os.path.basename(v)] = hashlib.sha256(open(v, "rb").read()).hexdigest()
+    svgp = base + ".svg"
+    rec["files"][os.path.basename(svgp)] = hashlib.sha256(open(svgp, "rb").read()).hexdigest()
+    json.dump(rec, open(base + "-fingerprint.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
 def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
     """hot_n 是主体 id 集合，hot_e 是关系序号集合。"""
     from relation_core import rounded
@@ -624,6 +640,9 @@ def main():
     problems = render_svg(cf, nodes, edges, hot_n, hot_e, L, master)
     svg = open(master, encoding="utf-8-sig").read()
     svg = styles.guizang(svg, "graphviz_relation") if st == "歸藏风" else styles.ALL[st](svg)
+    # 风格写进产物：判据 G19 按它核配色，交出去的图换过颜色、不是所选风格，判不过。
+    # 博主事件（2026-12-05）里交出的几张图不是本技能按所选风格出的，当时没有任何东西能发现。
+    svg = re.sub(r"<svg\b", f'<svg data-nlv-style="{st}"', svg, count=1)
     open(base + ".svg", "w", encoding="utf-8").write(svg)
     try:
         os.remove(master)
@@ -665,6 +684,7 @@ def main():
     open(base + "-checks.txt", "w", encoding="utf-8").write("\n".join(lines) + "\n")
     open(base + "-delivery.txt", "w", encoding="utf-8").write(text + "\n")
     provenance(cf, nodes, edges, os.path.join(a.out, f"{slug}-provenance.md"))
+    fingerprint(base, files, st, gok)
     trace_json(nodes, edges, base + "-trace.json")
     print()
     print(text)

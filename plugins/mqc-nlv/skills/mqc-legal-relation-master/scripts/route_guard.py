@@ -298,15 +298,10 @@ for _t in _title_boxes:
         if (_ox / max(1.0, min(_t[2] - _t[0], _o[2] - _o[0])) > 0.3
                 and _oy / max(1.0, min(_t[3] - _t[1], _o[3] - _o[1])) > 0.3):
             _clash.append((_t[4], _o[4]))
-# 定为提示而非拦截：仓库自带的 15 主体用例精简后就出现过一次（图名基线 y=58 字号 30，
-# 关系名「签订」落在 y=72，字形相叠约 5px）。这类拥挤要靠挪关系名或换短图名来解，
-# 属于版面取舍，不该把整张图判成不合格；但必须报出来 —— 真实运行里正是「13 条判据
-# 全绿、图名却被压住」，谁都没提醒。
-if _clash:
-    print(f"  WARN G14  图名被其他文字压住（{len(_clash)} 处）"
-          f"　——　挪开那条关系名或把图名改短")
-else:
-    print("  OK   G14  图名不被其他文字压住（重叠 0 处）")
+# 原先定为提示：仓库自带 15 主体用例精简后出现过一次 5px 相叠，当时认为是版面取舍。
+# 2026-12-05 改为判不过：博主事件里「卖方」压在副标题上、「负责……具体施工」贴着图名，
+# 都是提示没人看。字压字的图不能交付；真躲不开时由出图流程换排法或报出来请人定。
+ck("G14", not _clash, f"图名不被其他文字压住（重叠 {len(_clash)} 处）")
 for c in _clash[:3]:
     print(f"        图名「{c[0]}」被「{c[1]}」压住")
 
@@ -343,11 +338,9 @@ for _i in range(len(_boxes15)):
         if (ox / max(1.0, min(a1[2] - a1[0], b1[2] - b1[0])) > 0.3
                 and oy / max(1.0, min(a1[3] - a1[1], b1[3] - b1[1])) > 0.3):
             _clash15.append((a1[4], b1[4], round(ox, 1)))
-if _clash15:
-    print(f"  WARN G15  文字互相压住（{len(_clash15)} 处）　——　"
-          + "；".join(f"「{c[0]}」与「{c[1]}」重叠 {c[2]}px" for c in _clash15[:3]))
-else:
-    print("  OK   G15  文字不互相压住（重叠 0 处）")
+ck("G15", not _clash15, f"文字不互相压住（重叠 {len(_clash15)} 处）")
+for c in _clash15[:3]:
+    print(f"        「{c[0]}」与「{c[1]}」重叠 {c[2]}px")
 
 # G13　模块内的文字不得超出模块本身
 spill = []
@@ -392,8 +385,134 @@ for i, p in enumerate(per):
         for sa in p:
             for sb in q:
                 if _cross(sa, sb): cn += 1
-print(f"  {'OK  ' if cn == 0 else 'WARN'} G6  横断交叉 {cn} 处"
-      + ("（零交叉）" if cn == 0 else "（可接受，但越少越好）"))
+# 交叉有时躲不开（关系本身不是平面图）。排法搜索穷举过的，会把找到的最少交叉数写进
+# SVG 根元素的 data-min-cross；有这个数，交叉多于它就是排差了，判不过；没有就只提示。
+_mc = re.search(r'data-min-cross="(\d+)"', s)
+if _mc:
+    ck("G6", cn <= int(_mc.group(1)), f"横断交叉 {cn} 处（已证最少 {_mc.group(1)} 处）")
+else:
+    print(f"  {'OK  ' if cn == 0 else 'WARN'} G6  横断交叉 {cn} 处"
+          + ("（零交叉）" if cn == 0 else "（可接受，但越少越好）"))
+
+# G16　线不走回头路
+#
+# 博主事件（2026-12-05）与随包建设工程示例：一条线从目标模块旁边经过，再折回来从顶上进去；
+# 原告到《钢材买卖合同》那条更是先往上翻过整张图，再从左边下来。15 条判据全绿。
+# 量法：线的实际长度减去起点到终点的横纵距离之和，就是「回头路」的长度。
+# 只朝一个方向前进的阶梯线（含正常的 L 形、Z 形）回头路为 0。
+# 阈值 80 像素：19 道考题实测，回头路非零的线分两群——27 到 61 像素是出口错位造成的
+# 小折，97 像素以上是看得出的绕行（逐张看图核过：江州 qc 的「以项目部名义签订」141、
+# 原告「卖方」277，变体 E 的恒信到钢材合同 97），中间无值。
+BACK_FAR = 80
+_node = {}
+for _m in re.finditer(r'<g data-role="node" data-ref="([^"]+)"[^>]*>\s*<rect data-kind="node" x="([\d.]+)" '
+                      r'y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', s):
+    _node[_m.group(1)] = tuple(float(_m.group(k)) for k in range(2, 6))
+_far, _jog = [], []
+for _m in re.finditer(r'data-kind="edge" data-ref="([^"]*)" d="(M [^"]+)"', s):
+    ref, d = _m.group(1), _m.group(2)
+    _pp = parse(d)
+    if not _pp:
+        continue
+    ln = sum(abs(q[0] - p[0]) + abs(q[1] - p[1]) for p, q in _pp)
+    back = ln - (abs(_pp[-1][1][0] - _pp[0][0][0]) + abs(_pp[-1][1][1] - _pp[0][0][1]))
+    if back > BACK_FAR:
+        _far.append((ref, round(back)))
+    elif back > 1:
+        _jog.append((ref, round(back)))
+ck("G16", not _far, f"线不走回头路（绕行 {len(_far)} 条，回头路超过 {BACK_FAR} 像素算绕行）")
+for f_ in _far[:3]:
+    print(f"        {f_[0]} 回头路 {f_[1]} 像素")
+if _jog:
+    print(f"  WARN G16b 小折 {len(_jog)} 条（回头路不足 {BACK_FAR} 像素，出口错位所致）")
+
+# G17　线不穿过文字
+#
+# G15 只管字压字。博主事件里「被告一从未授权杭某对外采购」被一条竖线拦腰穿过，判据全绿。
+# 量法：每段走线与每段文字（模块名、备注、关系名、图名）的包围盒，线段从框里穿过即算。
+# 包围盒与 G15 同口径（中文一字一字号宽，西文 0.55），上下各收 15%，擦边不算。
+_tb = []
+for _m in re.finditer(r'<text([^>]*)>([^<]*)</text>', s):
+    at, txt = _m.group(1), _m.group(2)
+    if not txt.strip():
+        continue
+    _x = re.search(r'\sx="([\d.-]+)"', at); _y = re.search(r'\sy="([\d.-]+)"', at)
+    _fs = re.search(r'font-size="([\d.]+)"', at)
+    if not (_x and _y and _fs):
+        continue
+    x, y, fs = float(_x.group(1)), float(_y.group(1)), float(_fs.group(1))
+    anc = re.search(r'text-anchor="(\w+)"', at); anc = anc.group(1) if anc else "start"
+    tw = _textw(txt, fs)
+    left = x - tw / 2 if anc == "middle" else (x - tw if anc == "end" else x)
+    _tb.append((left + 1, y - fs * 0.72, left + tw - 1, y + fs * 0.05, txt[:14]))
+def _thru(seg, b):
+    (x0, y0), (x1, y1) = seg; bx0, by0, bx1, by1 = b[:4]
+    if abs(y0 - y1) < .5:
+        return by0 < y0 < by1 and min(x0, x1) < bx1 and max(x0, x1) > bx0
+    if abs(x0 - x1) < .5:
+        return bx0 < x0 < bx1 and min(y0, y1) < by1 and max(y0, y1) > by0
+    return False
+_th = sorted({b[4] for sg in allsegs for b in _tb if _thru(sg, b)})
+ck("G17", not _th, f"线不穿过文字（穿过 {len(_th)} 处）")
+for t_ in _th[:3]:
+    print(f"        「{t_}」被线穿过")
+
+# G18　关系名挨着自己那条线
+#
+# 博主事件奇川风一稿：「被告一从未授权杭某对外采购」悬在两条线之间，离自己那条线
+# 比离别的线还远，读图的人会把它读成别的关系的名称。法律关系图的价值在每条线标着什么，
+# 标签认错线等于关系认错。量法：标签包围盒到自家线的最近距离，与到别家线的最近距离。
+def _dbox(seg, b):
+    (x0, y0), (x1, y1) = seg; bx0, by0, bx1, by1 = b
+    sx0, sx1 = sorted((x0, x1)); sy0, sy1 = sorted((y0, y1))
+    dx = max(0, bx0 - sx1, sx0 - bx1); dy = max(0, by0 - sy1, sy0 - by1)
+    return (dx * dx + dy * dy) ** .5
+_eseg = {}
+for _m in re.finditer(r'data-kind="edge" data-ref="([^"]*)" d="(M [^"]+)"', s):
+    _eseg.setdefault(_m.group(1), []).extend(parse(_m.group(2)))
+# 阈值 24：放置模块正常把标签放在离线 16 到 18 像素处（19 道考题实测，按 12 号字）；
+# 离得更远的都是兜底放的，实测 31、53、119 到 359 像素，看图都认不出归属。
+# 离自家线不远、但另一条线更近的（两条平行线中间），实测差距都在 7 像素以内，不判。
+LAB_FAR = 24
+_lost = []
+for _m in re.finditer(r'<text([^>]*data-kind="label"[^>]*)>([^<]*)</text>', s):
+    at, txt = _m.group(1), _m.group(2)
+    ref = re.search(r'data-ref="([^"]*)"', at).group(1)
+    x = float(re.search(r'\sx="([\d.-]+)"', at).group(1)); y = float(re.search(r'\sy="([\d.-]+)"', at).group(1))
+    fs = float(re.search(r'font-size="([\d.]+)"', at).group(1))
+    anc = re.search(r'text-anchor="(\w+)"', at); anc = anc.group(1) if anc else "start"
+    tw = _textw(txt, fs); left = x - tw / 2 if anc == "middle" else (x - tw if anc == "end" else x)
+    b = (left, y - fs * 0.85, left + tw, y + fs * 0.2)
+    own = min((_dbox(g, b) for g in _eseg.get(ref, [])), default=1e9)
+    oth = min((_dbox(g, b) for r_, gs in _eseg.items() if r_ != ref for g in gs), default=1e9)
+    if own > LAB_FAR and oth < own:
+        _lost.append((txt[:14], round(own), round(oth)))
+ck("G18", not _lost, f"关系名挨着自己那条线（认不出归属 {len(_lost)} 处）")
+for l_ in _lost[:3]:
+    print(f"        「{l_[0]}」离自己的线 {l_[1]}，离别的线 {l_[2]}")
+
+# G19　配色就是所选风格
+#
+# 出图时 make.py 把所选风格写在根元素 data-nlv-style 上。这里核图上用到的每一种颜色
+# 都在该风格的色板里。色板按 styles.py 三种变换对 19 道考题实际产出的颜色取（2026-12-05），
+# 奇川风另加强调模块的副字色 #E8D5D5。奇川风的模块必须是圆角。
+PALETTE = {
+    "奇川风": {"#1F2933", "#4B5563", "#6B7280", "#991B1B", "#D6DAE0", "#F3F4F6", "#FAFAFA", "#FFFFFF", "#E8D5D5"},
+    "白描": {"#111111", "#FFFFFF"},
+    "歸藏风": {"#002FA7", "#333333", "#737373", "#BDBDBD", "#D4D4D2", "#FAFAF8", "#FFFFFF"},
+}
+_st = re.search(r'<svg[^>]*data-nlv-style="([^"]+)"', s)
+if _st:
+    _sty = _st.group(1)
+    _used = {c.upper() for c in re.findall(r'#[0-9A-Fa-f]{6}\b', s)}
+    _bad = sorted(_used - PALETTE.get(_sty, set()))
+    _sq = len(re.findall(r'<rect data-kind="node"(?![^>]*\srx="[1-9])', s)) if _sty == "奇川风" else 0
+    ck("G19", _sty in PALETTE and not _bad and not _sq,
+       f"配色就是所选风格「{_sty}」（色板外颜色 {len(_bad)} 种，直角模块 {_sq} 个）")
+    if _bad:
+        print("        色板外：" + "、".join(_bad[:5]))
+else:
+    print("  WARN G19  图上没写风格（不是本技能这一版出的图，配色没法核）")
 
 if not allsegs or not rects:
     print("  FAIL 解析　一条线或一个主体都没读到，多半是属性顺序变了、"
