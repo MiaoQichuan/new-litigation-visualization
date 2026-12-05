@@ -411,13 +411,22 @@ _out = []
 if _node:
     _bx0 = min(v[0] for v in _node.values()); _by0 = min(v[1] for v in _node.values())
     _bx1 = max(v[0] + v[2] for v in _node.values()); _by1 = max(v[1] + v[3] for v in _node.values())
+    # 缪律师看图定（2026-12-05）：只从一侧（左、右、下）出去、像给图加了一道框的，不算毛病
+    # （V3 自带测试的横版六模块图，「约定」沿底部外侧走）；往上跑（贴近图名）或从两侧以上
+    # 绕出去的，拦。
     for ref, d in _epaths:
-        far = max((max(_bx0 - x, x - _bx1, _by0 - y, y - _by1) for sg in parse(d) for x, y in sg), default=0)
-        if far > OUT_MARGIN:
-            _out.append((ref, round(far)))
-ck("G16", not _out, f"线不跑出全部模块的外围（跑出 {len(_out)} 条）")
+        sides = set()
+        for sg in parse(d):
+            for x, y in sg:
+                if x < _bx0 - OUT_MARGIN: sides.add("左")
+                if x > _bx1 + OUT_MARGIN: sides.add("右")
+                if y < _by0 - OUT_MARGIN: sides.add("上")
+                if y > _by1 + OUT_MARGIN: sides.add("下")
+        if "上" in sides or len(sides) >= 2:
+            _out.append((ref, "".join(sorted(sides))))
+ck("G16", not _out, f"线不往上跑出模块外围、不从两侧以上绕出去（违反 {len(_out)} 条）")
 for o_ in _out[:3]:
-    print(f"        {o_[0]} 跑出外围 {o_[1]} 像素")
+    print(f"        {o_[0]} 从{o_[1]}侧跑出外围")
 
 # G20　没有多余的折
 #
