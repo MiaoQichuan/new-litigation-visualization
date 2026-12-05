@@ -47,6 +47,20 @@ def main(d):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):   # 中文 Windows 默认 GBK：固定成 UTF-8，与其余脚本一致
+        try:
+            _stream.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+    if {"-h", "--help"} & set(sys.argv[1:]):   # 只打印用法、什么都不做
+        print(__doc__.strip())
+        raise SystemExit(0)
+    try:                                       # 常见输入错误说人话，不甩堆栈
+        __import__("_cli_errors").install()
+    except ImportError:
+        pass
     if len(sys.argv) != 2:
-        print(__doc__); sys.exit(2)
+        print(__doc__.strip()); sys.exit(2)
+    if not os.path.isdir(sys.argv[1]):
+        print(f"找不到产物目录：{sys.argv[1]}"); sys.exit(2)
     sys.exit(main(sys.argv[1]))
