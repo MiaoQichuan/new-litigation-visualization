@@ -422,9 +422,10 @@ if _node:
                 if x > _bx1 + OUT_MARGIN: sides.add("右")
                 if y < _by0 - OUT_MARGIN: sides.add("上")
                 if y > _by1 + OUT_MARGIN: sides.add("下")
-        if "上" in sides or len(sides) >= 2:
+        # 缪律师再定（同日 22:18）：从侧边出去、沿底边绕回的（像给图加了框）也放行，只拦往上跑的。
+        if "上" in sides:
             _out.append((ref, "".join(sorted(sides))))
-ck("G16", not _out, f"线不往上跑出模块外围、不从两侧以上绕出去（违反 {len(_out)} 条）")
+ck("G16", not _out, f"线不往上跑出模块外围（违反 {len(_out)} 条）")
 for o_ in _out[:3]:
     print(f"        {o_[0]} 从{o_[1]}侧跑出外围")
 
