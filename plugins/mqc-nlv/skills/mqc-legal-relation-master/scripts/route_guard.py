@@ -448,14 +448,14 @@ def _corners(d):
     pts.append(sg[-1][1])
     return pts
 sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-import straighten as _st
+import straighten as _strt
 _jogs = []
 for ref, d in _epaths:
     P = _corners(d)
     ends = set(ref.split("→")) if "→" in ref else set()
     rr = [v for k, v in _node.items() if k not in ends]
     others = [sg for r2, d2 in _epaths if r2 != ref for sg in parse(d2)]
-    if _st.one_jog(P, rr, others) is not None:
+    if _strt.one_jog(P, rr, others) is not None:
         _jogs.append(ref)
 ck("G20", not _jogs, f"没有多余的折（能拉直而没拉直 {len(_jogs)} 条）")
 for j_ in _jogs[:3]:
@@ -548,6 +548,40 @@ if _st:
         print("        色板外：" + "、".join(_bad[:5]))
 else:
     print("  WARN G19  图上没写风格（不是本技能这一版出的图，配色没法核）")
+
+# G21　同一边进出的线不互相横穿
+#
+# 缪律师看图指出（2026-12-05）：江州宏远到《钢材买卖合同》那条线从左下来，却进了钢材合同底边
+# 中线右侧的端口，于是横穿从正下方上来的那条竖线；江州建工底边三条线一出模块就互相交叉。
+# 同一模块同一边上的几条线，端口次序跟对端方位一致就不会交叉，交叉了就是端口排反了。
+# 不同边的线交叉（随包示例案「实际施工」与「已完工程量对应」）不归这条管。
+def _side(seg, at_start):
+    (x0, y0), (x1, y1) = seg
+    if abs(x0 - x1) < .5:
+        down = y1 > y0
+        return ("B" if down else "T") if at_start else ("T" if down else "B")
+    right = x1 > x0
+    return ("R" if right else "L") if at_start else ("L" if right else "R")
+_att = {}
+for ref, d in _epaths:
+    sg = parse(d)
+    if not sg or "→" not in ref:
+        continue
+    a_, b_ = ref.split("→", 1)
+    _att[ref] = {(a_, _side(sg[0], True)), (b_, _side(sg[-1], False))}
+_same = []
+_refs = list(_att)
+for i in range(len(_refs)):
+    for j in range(i + 1, len(_refs)):
+        if not (_att[_refs[i]] & _att[_refs[j]]):
+            continue
+        si = [sg for r_, d_ in _epaths if r_ == _refs[i] for sg in parse(d_)]
+        sj = [sg for r_, d_ in _epaths if r_ == _refs[j] for sg in parse(d_)]
+        if _strt.ncross(si, sj):
+            _same.append((_refs[i], _refs[j]))
+ck("G21", not _same, f"同一边进出的线不互相横穿（{len(_same)} 对）")
+for a_, b_ in _same[:3]:
+    print(f"        {a_} 与 {b_}")
 
 if not allsegs or not rects:
     print("  FAIL 解析　一条线或一个主体都没读到，多半是属性顺序变了、"

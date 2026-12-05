@@ -12,8 +12,10 @@
 各档：
   1 拉直　　去掉能去掉的折（straighten.py，与判据 G20 同一套规则）
   2 量准字　关系名按图上实际字号放（原先按 9.5 号算、按 12 号画）
-  3 换走法　同一排法，允许朝前的线进被直连占着的上下边（port_plan.SHARE_FORWARD）
-  4 换排法　同一网格及其转置，启发式求解取前几名，每个再做 1、2
+  3 端口按方位排　同一边的几个端口，按对端在左在右排次序（port_offsets.ORDER_BY_DIRECTION）；
+          缪律师看图指出：左边来的线占了右边的端口，一出模块就横穿另一条线
+  4 换走法　同一排法，允许朝前的线进被直连占着的上下边（port_plan.SHARE_FORWARD）
+  5 换排法　同一网格及其转置，启发式求解取前几名，每个再做 1、2
 """
 import sys, os, importlib, time, itertools
 
@@ -64,6 +66,15 @@ def _geometry(nodes, edges, L):
     return solver_nodes, E, d, optimize, layout_heuristic
 
 
+def _flags(optimize, share, order):
+    """设走线开关，返回旧值以便还原。"""
+    pp = sys.modules[optimize.plan.__module__]
+    po = sys.modules[optimize.assign_offsets.__module__]
+    old = (getattr(pp, "SHARE_FORWARD", False), getattr(po, "ORDER_BY_DIRECTION", False))
+    pp.SHARE_FORWARD, po.ORDER_BY_DIRECTION = share, order
+    return old
+
+
 def _layout_from(L, a, d, optimize, E, rounds):
     NW, NH = d["node"]
     ROW, COL = d["row"], d["col"]
@@ -81,25 +92,27 @@ def tiers(nodes, edges, L):
         yield "拉直", [s1]
     yield "量准字", [_with(s1, label_fit=True)]
 
-    def t3():
+    def t3(modes):
         out = []
         try:
             solver_nodes, E, d, optimize, _ = _geometry(nodes, edges, L)
-            pp = sys.modules[optimize.plan.__module__]
             ROW, COL = d["row"], d["col"]
             a = {k: (round(v[1] / ROW), round(v[0] / COL)) for k, v in L["rects"].items()}
-            old = getattr(pp, "SHARE_FORWARD", False)
-            pp.SHARE_FORWARD = True
-            try:
-                M = _layout_from(L, a, d, optimize, E, d["fine"])
-            finally:
-                pp.SHARE_FORWARD = old
-            M, _ = _straight(M, edges)
-            out.append(_with(M, label_fit=True))
+            for share, order in modes:
+                old = _flags(optimize, share, order)
+                try:
+                    M = _layout_from(L, a, d, optimize, E, d["fine"])
+                except Exception:
+                    continue
+                finally:
+                    _flags(optimize, *old)
+                M, _ = _straight(M, edges)
+                out.append(_with(M, label_fit=True))
         except Exception:
             pass
         return out
-    yield "换走法", t3()
+    yield "端口按方位排", t3([(False, True)])
+    yield "换走法", t3([(True, False), (True, True)])
 
     def t4():
         out = []
@@ -131,15 +144,14 @@ def tiers(nodes, edges, L):
             for c, gg, a in pool[:ALT_TOPK * 3]:
                 if time.time() - t0 > ALT_BUDGET:
                     break
-                for mode in (False, True):
-                    old = getattr(pp, "SHARE_FORWARD", False)
-                    pp.SHARE_FORWARD = mode
+                for share in (False, True):
+                    old = _flags(optimize, share, True)
                     try:
                         M = _layout_from(L, a, d, optimize, E, d["fine"])
                     except Exception:
                         continue
                     finally:
-                        pp.SHARE_FORWARD = old
+                        _flags(optimize, *old)
                     M, _ = _straight(_with(M, grid=list(gg)), edges)
                     out.append(_with(M, label_fit=True))
         except Exception:
@@ -161,7 +173,7 @@ def crossings(gres):
     return 0
 
 
-NEW = {"G14", "G15", "G16", "G17", "G18", "G19", "G20"}
+NEW = {"G14", "G15", "G16", "G17", "G18", "G19", "G20", "G21"}
 
 
 def key(gres, L):
