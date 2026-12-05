@@ -1,0 +1,21 @@
+{
+ "_说明": "2026-12-05 一批虚构案例关系图（明显毛病）补判据与补救后的账：每张最终没过的判据、交叉处数。只许往好的方向改。",
+ "cases": {
+  "o01-nanhu": {"fails": [], "cross": 0},
+  "o02-final": {"fails": [], "cross": 0},
+  "o03-qc": {"fails": [], "cross": 2},
+  "o04-v3": {"fails": ["G16"], "cross": 2},
+  "o05-draft": {"fails": [], "cross": 2},
+  "o06-b": {"fails": [], "cross": 0},
+  "o07-c": {"fails": ["G18"], "cross": 1},
+  "o08-d2": {"fails": [], "cross": 0},
+  "o09-e": {"fails": ["G21"], "cross": 2},
+  "o10-v3b": {"fails": [], "cross": 0}
+ },
+ "passed_at_least": 7,
+ "bad": {
+  "bad-qc.svg": ["G14", "G16", "G18"],
+  "bad-e.svg": ["G21", "G22"],
+  "bad-jog.svg": ["G20"]
+ }
+}

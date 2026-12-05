@@ -1,0 +1,32 @@
+{
+  "slug": "nanhu",
+  "title": "林某诉陈某、周某股权转让纠纷 · 法律关系图（虚构案例）",
+  "subtitle": "浅灰为当事人，更淡的为合同、股权与款项　深红实底为全图重点，至多两处",
+  "sources": ["材料一 民事起诉状", "材料二 《股权转让协议》", "材料三 被告一答辩状"],
+  "nodes": [
+    {"id": "LIN", "name": "林某", "note": "原告", "kind": "主体", "source": "材料一"},
+    {"id": "CHEN", "name": "陈某", "note": "被告一", "kind": "主体", "source": "材料一"},
+    {"id": "ZHOU", "name": "周某", "note": "被告二", "kind": "主体", "source": "材料一"},
+    {"id": "CO", "name": "南湖星辰科技有限公司", "note": "第三人", "kind": "主体", "source": "材料一"},
+    {"id": "SPA", "name": "《股权转让协议》", "note": "2024年2月1日", "kind": "客体", "source": "材料一、材料二"},
+    {"id": "GUA", "name": "《保证合同》", "note": "2024年2月1日", "kind": "客体", "source": "材料一"},
+    {"id": "EQ", "name": "南湖星辰科技有限公司30%股权", "kind": "客体", "source": "材料二第一条"},
+    {"id": "PAY", "name": "股权转让款600万元", "note": "2024年2月5日支付", "kind": "客体", "source": "材料一"}
+  ],
+  "edges": [
+    {"from": "CHEN", "to": "SPA", "label": "转让方", "line": "实线", "source": "材料二"},
+    {"from": "LIN", "to": "SPA", "label": "受让方", "line": "实线", "source": "材料二"},
+    {"from": "SPA", "to": "EQ", "label": "转让给受让方", "line": "虚线", "source": "材料二第一条"},
+    {"from": "CHEN", "to": "EQ", "label": "持有", "line": "实线", "source": "材料二第一条"},
+    {"from": "LIN", "to": "PAY", "label": "支付", "line": "实线", "source": "材料一"},
+    {"from": "SPA", "to": "PAY", "label": "转让价款", "line": "虚线", "source": "材料二第二条"},
+    {"from": "ZHOU", "to": "GUA", "label": "提供连带责任保证", "line": "实线", "source": "材料一"},
+    {"from": "LIN", "to": "GUA", "label": "签订", "line": "实线", "source": "材料一"},
+    {"from": "GUA", "to": "SPA", "label": "为陈某在《股权转让协议》项下的全部义务", "line": "虚线", "source": "材料一"},
+    {"from": "CO", "to": "EQ", "label": "股权变更登记", "line": "实线", "source": "材料一、材料二第三条"}
+  ],
+  "unsure": [
+    "未入图·被告一称「其他股东未放弃优先购买权，股权变更登记无法办理」，材料中未见其他股东的意见，见材料三",
+    "未入图·原告称陈某「一直未协助办理股权变更登记」，系原告主张，见材料一"
+  ]
+}

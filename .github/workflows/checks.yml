@@ -150,6 +150,11 @@ jobs:
           python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/make_checks.py
           python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/layout_regression.py
 
+      # 明显毛病回归（2026-12-05）：一批虚构案例逐张重出、与账比，修好的走线问题改不回去。
+      # 约 3 分钟，只在这里跑一次，GBK 重跑那一步不重复。
+      - name: Run regression · mqc-legal-relation-master (obvious faults)
+        run: python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/obvious_faults.py
+
       - name: Run regression · mqc-chronicle-master
         run: python plugins/mqc-nlv/skills/mqc-chronicle-master/tests/run_checks.py
 
