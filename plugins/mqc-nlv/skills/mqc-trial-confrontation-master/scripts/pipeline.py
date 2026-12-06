@@ -199,7 +199,7 @@ def main(case, outdir="out", formats=None):
         return 1
 
     step(5,"出图")
-    M_=json.load(open(case,encoding="utf-8"))
+    M_=json.load(open(case,encoding="utf-8-sig"))     # 记事本另存的 UTF-8 带 BOM 照常读（与上文读输入同一写法）
     if not any(e.get("dispute")=="有争议待证" for p in M_["parts"] for cb in p["claim_bases"] for e in cb["elements"]):
         print("  没有一条有争议待证的要件：对抗图无可对抗，不出图；分析表已出。")
         return 0
