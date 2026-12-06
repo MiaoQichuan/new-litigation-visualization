@@ -148,7 +148,8 @@ def build(src,dst):
 
     dec=[e["id"] for p in D["parts"] for cb in p["claim_bases"]
          for e in cb["elements"] if e.get("decisive")=="是"]
-    mark = set(dec) if len(dec)<=MAX_RED else set()     # 分散态：一处都不标
+    confirmed = bool((D.get("case") or {}).get("decisive_confirmed"))
+    mark = set(dec) if len(dec)<=MAX_RED and confirmed else set()     # 分散态、律师未确认：一处都不标（第五十七条）
     r=HR+1
     for part in D["parts"]:
         put(ws,r,1,f'{part["label"]}　·　{part["track"]}',sz=11,bold=True,color=INK,border=BORD_P)
@@ -184,8 +185,9 @@ def build(src,dst):
                         bold=(hot and j==1), color=(RED if hot and j==1 else None),
                         note=(e.get("class_reason") or None) if j==8 else None)
                 r+=1
-        tail=("" if len(dec)<=MAX_RED else
-              f'　｜　本案决定性要件 {len(dec)} 处（{"、".join(dec)}），争点分散，表内不作单点标注')
+        tail=("" if len(dec)<=MAX_RED and (confirmed or not dec) else
+              (f'　｜　本案决定性要件 {len(dec)} 处（{"、".join(dec)}），争点分散，表内不作单点标注' if len(dec)>MAX_RED else
+               f'　｜　规则判出的决定性要件：{"、".join(dec)}（待律师确认，确认前不标深红）'))
         put(ws,r,1,f'{part["label"]}　小结：{part["summary"]}{tail}')
         for j in range(2,N+1): put(ws,r,j,"")
         ws.merge_cells(start_row=r,start_column=1,end_row=r,end_column=N)

@@ -8,6 +8,7 @@
   },
   "triage": "请求方的诉请在法律上能够成立，抗辩方的抗辩亦非全无道理，且双方对关键事实各执一词，故须逐一评估各要件的证明前景。",
   "stance": "原告向",
+  "decisive_confirmed": true,
   "counterattacks": [
    {
     "kind": "抵销",
