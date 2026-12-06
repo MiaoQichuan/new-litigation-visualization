@@ -147,7 +147,7 @@
 | **理清法律关系** | 判决书、合同、工商登记 | <img src="assets/icons/v3.png" width="28" alt="V3"/><br/>V3 | 关系图，加出处索引 |
 | **整理案件事实** | 整套卷宗 | <img src="assets/icons/v4.png" width="28" alt="V4"/><br/>V4 | Word 大事记、Excel 母表、A4 简表 |
 | **推演庭审攻防** | 诉辩材料与证据 | <img src="assets/icons/v4.png" width="28" alt="V4"/> <img src="assets/icons/v5.png" width="28" alt="V5"/><br/>V4 → V5 | 对抗图，加 Excel 分析表 |
-| **庭前全面准备** | 整套卷宗 | <img src="assets/icons/v4.png" width="28" alt="V4"/> <img src="assets/icons/v3.png" width="28" alt="V3"/> <img src="assets/icons/v5.png" width="28" alt="V5"/><br/>V4 → V3 + V5 | 大事记、关系图、对抗图，同一套编号 |
+| **庭前全面准备** | 整套卷宗 | <img src="assets/icons/v4.png" width="28" alt="V4"/> <img src="assets/icons/v3.png" width="28" alt="V3"/> <img src="assets/icons/v5.png" width="28" alt="V5"/><br/>V4 → V3 + V5 | 大事记、关系图、对抗图，沿用同一套编号（目前由模型对齐） |
 | **用数据说话** | 判决、案由、金额、流水 | <img src="assets/icons/v6.png" width="28" alt="V6"/><br/>V6 | 一页统计图，标题里的数都算得出 |
 | **做一堂课、向委托人汇报** | 一组数据、画好的图 | <img src="assets/icons/v6.png" width="28" alt="V6"/> <img src="assets/icons/v7.png" width="28" alt="V7"/><br/>V6 → V7（V1–V5 的图也能排进来） | 一套课件，导出可编辑 PPT |
 
@@ -164,8 +164,8 @@
 - **第一站：案件看板（V8）· 材料刚到手**：先把各方材料拼成一条经过，日期、金额说法不一的地方逐条裁决。
   经过理清了，再去出时间轴、大事记、对抗图。看板本身也能导出事实表和大事记。
 - **三大主力（V1–V3）· 日常出图**：已有的图重画干净；案件经过画成时间轴；谁与谁、就哪份合同或哪项工程成立什么关系，画成关系图。
-- **庭前三大法宝（V3–V5）· 开庭之前**：结构（V3）、时序（V4）、争点（V5）。V4 写出的案件事实底稿供 V3、V5 读取，
-  同一件事在三张图上是同一个编号。V3 两组都算。
+- **庭前三大法宝（V3–V5）· 开庭之前**：结构（V3）、时序（V4）、争点（V5）。V4 写出的案件事实底稿供 V3、V5 参照，
+  同一件事在三张图上应当用同一个编号；目前这一点由模型照底稿对齐，程序尚不核对，统一底稿上线后改由程序核对。V3 两组都算。
 - **课件组合（V6、V7）· 讲课与汇报**：V6 只画数字；V7 不另画图，把 V6 的图表和 V1–V5 的图排进课件页。
 - 手上已经有图、只想重画规范，或只有一组数据要画，不必经过第一站，直接用 V1 或 V6。
 

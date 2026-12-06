@@ -158,6 +158,10 @@ jobs:
       - name: Run regression · mqc-chronicle-master
         run: python plugins/mqc-nlv/skills/mqc-chronicle-master/tests/run_checks.py
 
+      # 失真题库（体检 2026-12-04）：数字不拆行、删字改义须确认，跨模块每次重跑，回退就红
+      - name: Distortion regression · all modules
+        run: python tests/distortion_checks.py
+
       # V6 只需标准库与 V1 内核；PPTX 回读与改坏验证都在 run_checks 里。
       # 发版闸门 = 回归 + 判定账与成品账 + 变形测试 + 令牌 + 版本一致 + 单独安装包包内回归 + 测试只增不减。
       - name: Release gate · mqc-legal-chart-master
