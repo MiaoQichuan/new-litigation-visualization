@@ -33,7 +33,7 @@ MUTANTS = {
     "同一份材料几条记载认不出": ('            if not idx and len(names) > 1:', '            if False:'),
     "同一句不提示": ('    same = len({(r["d"], r.get("ln"), r.get("q")) for _, r in opts}) == 1', '    same = False'),
     "看板给对外受众": ('    if set(st["coords"]["受众"]["value"] and [st["coords"]["受众"]["value"]]) <= {"团队内部", "自己"} and "V8" in ids:', '    if "V8" in ids:'),
-    "其余模块不核同一编号": ('        if "V6" in want or "V8" in want:\n            rc6', '        if False:\n            rc6'),
+    "其余模块不核同一编号": ('        if "V6" in want or "V8" in want or "V1" in want:\n            rc6', '        if False:\n            rc6'),
     "不做修错前置": ('    tmp = base_of(st, els); fixed, flog = autofix.fix(tmp)', '    tmp = base_of(st, els); fixed, flog = tmp, []'),
     "重点不限两处": ('    if len(picked) > 2:', '    if False:'),
     "重点不进底稿": ('                **({"focus": st["focus"]} if st.get("focus") else {}),', ''),
