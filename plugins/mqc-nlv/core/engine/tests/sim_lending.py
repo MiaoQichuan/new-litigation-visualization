@@ -5,7 +5,7 @@
 用法：sim_lending.py [案件目录]"""
 import json, os, sys, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
-GOLD = json.load(open(os.path.join(HERE, "..", "..", "..", "core", "examples", "lending.nlv.json"), encoding="utf-8"))
+GOLD = json.load(open(os.path.join(HERE, "..", "..", "examples", "lending.nlv.json"), encoding="utf-8"))
 KIND = {"record": "书证", "edata": "电子数据", "statement": "陈述", "testimony": "证言"}
 case = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 log = []

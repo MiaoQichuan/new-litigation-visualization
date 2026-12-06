@@ -87,6 +87,7 @@ expect(st(c)["coords"].get("受众", {}).get("source") == "律师原话", "长�
 
 # ---------- 环节② 进料（E3） ----------
 TD = os.path.join(HERE, "testdata")
+sys.path.insert(0, HERE); import _td; TDM = _td.mat_dir()
 
 
 def ready():
@@ -98,54 +99,54 @@ def ready():
 
 
 # 11 进料前不给材料（R0 A1）：需求确认没完，next 不出现材料原文
-c = new(); run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证"); rc, out = run("next", c)
+c = new(); run("add", c, os.path.join(TDM, "借条.txt"), "--as", "书证"); rc, out = run("next", c)
 expect("今借到" not in out and "这张图给谁看" in out, "需求确认没完，不给材料原文", out)
 
 # 12 材料类型由律师说，不猜
-c = ready(); rc, out = run("add", c, os.path.join(TD, "借条.txt"))
+c = ready(); rc, out = run("add", c, os.path.join(TDM, "借条.txt"))
 expect(rc != 0 and "请律师说明这几份材料是什么" in out, "不说材料类型就不收", out)
-rc, out = run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证")
+rc, out = run("add", c, os.path.join(TDM, "借条.txt"), "--as", "书证")
 rc, out = run("next", c)
 expect("第 0—3 行" in out and "[2] 借款人" in out and "逐字复制" in out, "一批只给几行，带行号与规矩", out)
 expect(len(out) < 2000, f"给模型的一批话不长（{len(out)} 字）", "")
 
 # 13 改了字退回，写路径与改法，计一次
-rc, out = run("submit", c, os.path.join(TD, "改了字的一批.json"))
+rc, out = run("submit", c, os.path.join(TD, "batch_altered.json"))
 expect(rc != 0 and "elements[2].recs[0]" in out and "逐字" in out, "照录改字被退回，写路径与改法", out)
 expect(st(c)["retry"].get("L-01:0") == 1, "退回计次", str(st(c)["retry"]))
 
 # 13b 只差空白（全角空格写成半角）：修错前置修好、留痕，不算模型的错（2-2）
-c3 = ready(); run("add", c3, os.path.join(TD, "借条.txt"), "--as", "书证"); run("next", c3)
-rc, out = run("submit", c3, os.path.join(TD, "只差空白的一批.json"))
+c3 = ready(); run("add", c3, os.path.join(TDM, "借条.txt"), "--as", "书证"); run("next", c3)
+rc, out = run("submit", c3, os.path.join(TD, "batch_spacing.json"))
 expect(rc == 0 and st(c3)["retry"] == {} and any(x["rule"] == "照录空白与全半角" for x in st(c3).get("autofix", [])), "只差空白的被修错前置修好、留痕、不计退回", out[-200:])
 
 # 14 引了这一批以外的行，退回
-rc, out = run("submit", c, os.path.join(TD, "越界的一批.json"))
+rc, out = run("submit", c, os.path.join(TD, "batch_out_of_range.json"))
 expect(rc != 0 and "不在这一批" in out, "引这一批以外的行被退回", out)
 
 # 14b 引的行在材料里、却不在这一批（第二批引第一份材料）：V0 核心查不出，引擎要拦
-c2 = ready(); run("add", c2, os.path.join(TD, "借条.txt"), os.path.join(TD, "借条-复印件.txt"), "--as", "书证"); run("next", c2)
-run("submit", c2, os.path.join(TD, "好的一批.json"))           # 第 1 批（L-01）
-cross = json.load(open(os.path.join(TD, "好的一批.json"), encoding="utf-8"))
+c2 = ready(); run("add", c2, os.path.join(TDM, "借条.txt"), os.path.join(TDM, "借条-复印件.txt"), "--as", "书证"); run("next", c2)
+run("submit", c2, os.path.join(TD, "batch_good.json"))           # 第 1 批（L-01）
+cross = json.load(open(os.path.join(TD, "batch_good.json"), encoding="utf-8"))
 cross["elements"] = [dict(cross["elements"][2], id="F02")]      # 第 2 批（L-02）却引 L-01 第 2 行
 p2 = os.path.join(c2, "cross.json"); json.dump(cross, open(p2, "w", encoding="utf-8"), ensure_ascii=False)
 rc, out = run("submit", c2, p2)
 expect(rc != 0 and "不在这一批" in out, "引了别的批次的行（V0 核心查不出），引擎拦下", out)
 
 # 15 好的一批收下，进料完成后给覆盖视图
-rc, out = run("submit", c, os.path.join(TD, "好的一批.json"))
+rc, out = run("submit", c, os.path.join(TD, "batch_good.json"))
 expect(rc == 0 and "收下" in out and st(c)["stage"] == 3 and len(st(c)["elements"]) == 3, "好的一批收下、进到输出确认", out)
 expect("没有被任何元素引用" in out and "[3] 保证人" in out, "进料完成后列出没被引用的原文，请律师扫读", out)
 
 # 16 连退三次停下，等律师；律师说重来才清零
-c = ready(); run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证"); run("next", c)
+c = ready(); run("add", c, os.path.join(TDM, "借条.txt"), "--as", "书证"); run("next", c)
 for _ in range(3):
-    rc, out = run("submit", c, os.path.join(TD, "改了字的一批.json"))
+    rc, out = run("submit", c, os.path.join(TD, "batch_altered.json"))
 expect("停下" in out and st(c).get("blocked"), "同一批连退三次，引擎停下", out)
-rc, out = run("submit", c, os.path.join(TD, "好的一批.json"))
+rc, out = run("submit", c, os.path.join(TD, "batch_good.json"))
 expect(rc != 0, "停下以后模型不能再交", out)
 run("said", c, "B1", "我看过了，重来")
-rc, out = run("submit", c, os.path.join(TD, "好的一批.json"))
+rc, out = run("submit", c, os.path.join(TD, "batch_good.json"))
 expect(rc == 0 and "收下" in out, "律师说重来后才能再交", out)
 
 # 17 不在进料环节交东西，拒收

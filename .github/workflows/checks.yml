@@ -173,7 +173,7 @@ jobs:
 
       # V0（暂名，2026-12-07）：总调度，三问、进料成底稿、律师决定、出图与同一编号核对
       - name: Run regression · V0
-        run: python plugins/mqc-nlv/skills/mqc-v0/tests/run_checks.py
+        run: python plugins/mqc-nlv/core/engine/tests/run_checks.py
 
       - name: Run regression · mqc-chronicle-master
         run: python plugins/mqc-nlv/skills/mqc-chronicle-master/tests/run_checks.py

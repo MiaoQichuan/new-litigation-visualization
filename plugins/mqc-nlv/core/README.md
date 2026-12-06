@@ -13,6 +13,7 @@
 | `scripts/draw.py` | 从底稿出图：投影进各模块、调各模块自己的脚本画图、出图后做同一编号核对；底稿核对有错就不出图 |
 | `scripts/project.py`、`scripts/project_more.py` | 投影：底稿 → V2、V3、V4 与 V1、V5、V6、V7、V8 各自的输入；没上图的写进取舍清单，写明原因 |
 | `scripts/crosscheck.py`、`scripts/crosscheck_more.py` | 同一编号核对：图上每个元素回得到底稿编号，投影了的都在图上 |
+| `engine/` | V0 流程引擎（暂名）：三问与代理方、分批进料成底稿、律师定记载不一与重点与风格、方案经律师同意、调各模块出图并核对；律师决定与质检结论写进底稿。用法见 `engine/GUIDE-draft.md` |
 | `examples/lending.nlv.json` | 虚构的民间借贷案件底稿（张三诉李四、王五） |
 | `examples/lending-analysis.nlv.json` | 同一案件加法律分析层（请求权基础、要件、举证、争点），用来出 V5 庭审对抗图 |
 

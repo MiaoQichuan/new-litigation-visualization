@@ -6,7 +6,8 @@
 4 同一份材料（按内容）不收两次"""
 import os, sys, json, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-NLV = os.path.join(HERE, "..", "scripts", "nlv.py"); TD = os.path.join(HERE, "testdata"); fails = []
+NLV = os.path.join(HERE, "..", "scripts", "nlv.py"); TD = os.path.join(HERE, "testdata")
+sys.path.insert(0, HERE); import _td; TDM = _td.mat_dir(); fails = []
 
 
 def run(*a):
@@ -39,11 +40,11 @@ expect("同意按这个方案出图吗" in out, "不再卡在这一问，走到�
 
 # 1b 材料类型「你看着办」
 c = tempfile.mkdtemp(); run("init", c); [run("said", c, q, t) for q, t in (("Q1", "法官"), ("Q2", "庭前"), ("Q3", "借款已交付"), ("P", "原告"))]; run("next", c)
-rc, out = run("add", c, os.path.join(TD, "借条.txt"), "--as", "你看着办")
+rc, out = run("add", c, os.path.join(TDM, "借条.txt"), "--as", "你看着办")
 expect(rc != 0 and "--by 模型" in out and not st(c)["materials"], "材料类型你看着办：请模型提一个，带 --by 模型", out)
-rc, out = run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证", "--by", "模型")
+rc, out = run("add", c, os.path.join(TDM, "借条.txt"), "--as", "书证", "--by", "模型")
 expect(rc == 0 and st(c)["materials"][0]["kind_by"] == "模型建议、待律师确认", "模型提的类型标明待律师确认", st(c)["materials"])
-rc, out = run("add", c, os.path.join(TD, "借条-复印件.txt"), "--as", "书证", "--by", "随便")
+rc, out = run("add", c, os.path.join(TDM, "借条-复印件.txt"), "--as", "书证", "--by", "随便")
 expect(rc != 0, "--by 只收律师、模型", out)
 
 c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_MODEL_KIND="1")
@@ -84,11 +85,11 @@ expect("没出成的不核：V4" in (s.get("crosscheck") or "") and "已出的�
 
 # 4 同一份材料不收两次
 c = tempfile.mkdtemp(); run("init", c); [run("said", c, q, t) for q, t in (("Q1", "法官"), ("Q2", "庭前"), ("Q3", "借款已交付"), ("P", "原告"))]; run("next", c)
-run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证")
-d2 = tempfile.mkdtemp(); p2 = os.path.join(d2, "另一个名字.txt"); open(p2, "w", encoding="utf-8").write(open(os.path.join(TD, "借条.txt"), encoding="utf-8").read() + "\n\n")
+run("add", c, os.path.join(TDM, "借条.txt"), "--as", "书证")
+d2 = tempfile.mkdtemp(); p2 = os.path.join(d2, "另一个名字.txt"); open(p2, "w", encoding="utf-8").write(open(os.path.join(TDM, "借条.txt"), encoding="utf-8").read() + "\n\n")
 rc, out = run("add", c, p2, "--as", "书证")
 expect(rc != 0 and "内容相同" in out and len(st(c)["materials"]) == 1, "换了文件名、内容相同：不收", out)
-rc, out = run("add", c, os.path.join(TD, "借条-复印件.txt"), os.path.join(TD, "借条-复印件.txt"), "--as", "书证")
+rc, out = run("add", c, os.path.join(TDM, "借条-复印件.txt"), os.path.join(TDM, "借条-复印件.txt"), "--as", "书证")
 expect(rc != 0 and len(st(c)["materials"]) == 1, "一次加两份相同的：一份都不加", out)
 
 # 5（第 2 轮查出）文字稿没有页码：引擎按行号补定位，V4 不再因缺定位拒绝出表

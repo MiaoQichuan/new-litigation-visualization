@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import spec_tables as T
 # 底稿核心（核对器、修错前置、投影、同一编号核对）在插件的 core 目录，只有一份
-SKILLS = os.environ.get("NLV_SKILLS", os.path.normpath(os.path.join(HERE, "..", "..")))
-V0 = os.environ.get("NLV_CORE", os.path.normpath(os.path.join(HERE, "..", "..", "..", "core", "scripts")))
+SKILLS = os.environ.get("NLV_SKILLS", os.path.normpath(os.path.join(HERE, "..", "..", "..", "skills")))
+V0 = os.environ.get("NLV_CORE", os.path.normpath(os.path.join(HERE, "..", "..", "scripts")))
 sys.path.insert(0, V0)
 
 STAGES = ["⓪ 预置", "① 需求确认", "② 进料汇总", "③ 输出确认", "④ 分发生成", "⑤ 依法修改", "⑥ 质检交付"]

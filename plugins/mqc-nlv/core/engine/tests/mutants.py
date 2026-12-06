@@ -48,20 +48,20 @@ MUTANTS = {
     "不按行号补定位": ('                elements=with_loc(list(st["elements"]) + list(extra)),', '                elements=list(st["elements"]) + list(extra),'),
 }
 bad = []
-PLUGIN = os.path.normpath(os.path.join(HERE, "..", "..", ".."))      # plugins/mqc-nlv
-ME = os.path.basename(os.path.normpath(os.path.join(HERE, "..")))
+CORE = os.path.normpath(os.path.join(HERE, "..", ".."))            # plugins/mqc-nlv/core
+PLUGIN = os.path.dirname(CORE)
 
 
 def sandbox(src):
-    """临时目录里摆成与插件同样的相对位置（core 与其余模块用链接），只换掉引擎本身，
-    否则测试会因为找不到核心或其余模块而「变红」，那不算抓到变异。返回 (根目录, 测试目录)。"""
+    """临时目录里摆成与插件同样的相对位置（core 的其余部分与各模块用链接），只换掉引擎本身，
+    否则测试会因为找不到核心或模块而「变红」，那不算抓到变异。返回 (根目录, 测试目录)。"""
     root = tempfile.mkdtemp()
-    os.symlink(os.path.join(PLUGIN, "core"), os.path.join(root, "core"))
-    sk = os.path.join(root, "skills"); os.makedirs(sk)
-    for x in os.listdir(os.path.join(PLUGIN, "skills")):
-        if x != ME:
-            os.symlink(os.path.join(PLUGIN, "skills", x), os.path.join(sk, x))
-    me = os.path.join(sk, ME); os.makedirs(os.path.join(me, "scripts"))
+    os.symlink(os.path.join(PLUGIN, "skills"), os.path.join(root, "skills"))
+    core = os.path.join(root, "core"); os.makedirs(core)
+    for x in os.listdir(CORE):
+        if x != "engine":
+            os.symlink(os.path.join(CORE, x), os.path.join(core, x))
+    me = os.path.join(core, "engine"); os.makedirs(os.path.join(me, "scripts"))
     open(os.path.join(me, "scripts", "nlv.py"), "w", encoding="utf-8").write(src)
     shutil.copy(os.path.join(HERE, "..", "scripts", "spec_tables.py"), os.path.join(me, "scripts"))
     shutil.copytree(HERE, os.path.join(me, "tests"), ignore=shutil.ignore_patterns("__pycache__"))
