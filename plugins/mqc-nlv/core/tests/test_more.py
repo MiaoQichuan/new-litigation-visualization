@@ -19,7 +19,7 @@ def chain(B, O):
     sh([sys.executable, "scripts/build.py", f"{O}/v7", "--notes", "-o", f"{O}/v7/课件.pptx"], cwd=f"{SK}/mqc-legal-courseware-master")
     return sh([sys.executable, f"{SCR}/crosscheck_more.py", bp, O])
 
-B0 = json.load(open(os.path.join(HERE, "..", "examples", "lending+分析层.nlv.json"), encoding="utf-8"))
+B0 = json.load(open(os.path.join(HERE, "..", "examples", "lending-analysis.nlv.json"), encoding="utf-8"))
 B = copy.deepcopy(B0); B["coordinate"]["audience"] = ["团队内部"]
 B["decisions"] = [{"of": "LF03", "pick": 1, "by": "律师", "why": "测试：按银行回单为准"}, {"of": "LF09", "pick": 1, "by": "律师", "why": "测试"}]
 O = tempfile.mkdtemp(); rc, out = chain(B, O)

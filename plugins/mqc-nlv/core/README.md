@@ -14,7 +14,7 @@
 | `scripts/project.py`、`scripts/project_more.py` | 投影：底稿 → V2、V3、V4 与 V1、V5、V6、V7、V8 各自的输入；没上图的写进取舍清单，写明原因 |
 | `scripts/crosscheck.py`、`scripts/crosscheck_more.py` | 同一编号核对：图上每个元素回得到底稿编号，投影了的都在图上 |
 | `examples/lending.nlv.json` | 虚构的民间借贷案件底稿（张三诉李四、王五） |
-| `examples/lending+分析层.nlv.json` | 同一案件加法律分析层（请求权基础、要件、举证、争点），用来出 V5 庭审对抗图 |
+| `examples/lending-analysis.nlv.json` | 同一案件加法律分析层（请求权基础、要件、举证、争点），用来出 V5 庭审对抗图 |
 
 记载核对与案件类型要点清单只有一份，在 V8 案件看板（`skills/mqc-fact-chronology-master`），核对器直接调用它，不另抄。
 
