@@ -22,10 +22,50 @@ def is_subsequence(needle, hay):
     it = iter(hay)
     return all(c in it for c in needle)
 
+# B5 删字改义须确认：与时间轴大师共用一份判据（omission.py 的对齐与短片段三类词），不另写一份。
+# 体检（2026-12-04）：子序列判据放行全部 10 例「删一两个字、意思反了」的主要内容（删「未」「不予」「部分」「及」）。
+# 时间轴大师不在旁边（本模块单独安装）时，这一项照实说「未核」，不假装做过。
+def _omission():
+    import importlib.util
+    p = Path(__file__).resolve().parent.parent.parent / "mqc-timeline-master" / "scripts" / "omission.py"
+    if not p.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("v2_omission", p)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+SENT = re.compile(r"[^。；！？\n]+[。；！？]?")
+
+def deletions(content, source, OM):
+    """主要内容在源文本里对应的那一句（或相邻两句）里，被删掉的短片段若改变意思，返回 [(类, 词, 片段, 原句)]。"""
+    sents = [x for x in SENT.findall(source or "") if x.strip()]
+    cands = sents + [a + b for a, b in zip(sents, sents[1:])]
+    sc = strip_p(content)
+    hit = [x for x in cands if is_subsequence(sc, strip_p(x))]
+    if not hit:
+        return []
+    src = min(hit, key=len)
+    spans = OM.align(content, src)
+    if not spans:
+        return []
+    out = []
+    a = OM._norm(src)
+    for s_, e_ in spans:
+        seg = a[s_:e_]
+        hits = OM.short_hits(seg) or [(c, w) for c, w in OM.key_hits(seg)]   # 长片段：限制性表述（条件、期限、金额……）
+        for cat, w in hits[:1]:
+            out.append((cat, w, seg, src.strip()))
+    return out
+
 class Report:
-    def __init__(self): self.errs=[]
+    def __init__(self): self.errs=[]; self.confirm=[]; self.unchecked=[]
     def bad(self, code, fid, msg): self.errs.append((code, fid, msg))
     def dump(self):
+        for fid, cat, w, seg, src in self.confirm:
+            print(f"  须确认 B5  {fid}  删去「{seg}」（{cat}：{w}），意思可能变了。原句：{src[:60]}")
+        if self.confirm:
+            print(f"  交付前须律师确认：{len(self.confirm)} 处删字改义（不拒绝出表，但交付清单里逐条列出）")
+        for x in self.unchecked:
+            print(f"  未核 B5  {x}")
         if not self.errs:
             print("  全部通过"); return 0
         for c,f,m in self.errs: print(f"  FAIL {c}  {f}  {m}")
@@ -34,6 +74,9 @@ class Report:
 
 def check(cf, sources=None):
     R=Report(); F=cf["facts"]
+    OM = _omission() if sources else None
+    if sources and OM is None:
+        R.unchecked.append("时间轴大师不在旁边，删字改义检查没有做")
     mids={m["mid"] for m in cf["materials"]}
     pids={p["pid"] for p in cf["parties"]}
     fids=[f["fid"] for f in F]
@@ -53,6 +96,9 @@ def check(cf, sources=None):
         if sources and f.get("mid") in sources:
             if not is_subsequence(strip_p(c), strip_p(sources[f["mid"]])):
                 R.bad("B3",fid,"主要内容不是源文本的子序列（疑似改写或概括）")
+            elif OM:
+                for cat, w, seg, src in deletions(c, sources[f["mid"]], OM):
+                    R.confirm.append((fid, cat, w, seg, src))
         # D 日期
         dc=f.get("date_certainty")
         if dc not in ("exact","month","year","range"):
