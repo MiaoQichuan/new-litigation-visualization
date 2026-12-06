@@ -952,3 +952,11 @@ def check_dated_worthiness(dates, arguments=""):
                      "（时效届满与起诉之间隔了多久、催告后沉默了多久、约定与实际相差多久、"
                      "几件事挤在同一周）。若论点不在距离上，编号型更清楚")
     return errs, warns
+
+
+def check_entail(tasks, answers):
+    """entail.json（蕴含核对的判断，2026-12-06）：每条都判了、判断只写三档之一。
+    返回写法上的问题清单（空 = 写对了）。判断本身对不对，代码判不了，交用户确认推不出、拿不准的那几条。
+    实现在 omission.entail_ingest，这里只是接到校验器这一处，规矩不写第二份。"""
+    import omission
+    return omission.entail_ingest(tasks, answers)[1]
