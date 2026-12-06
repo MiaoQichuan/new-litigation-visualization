@@ -199,6 +199,10 @@ def main(case, outdir="out", formats=None):
         return 1
 
     step(5,"出图")
+    M_=json.load(open(case,encoding="utf-8"))
+    if not any(e.get("dispute")=="有争议待证" for p in M_["parts"] for cb in p["claim_bases"] for e in cb["elements"]):
+        print("  没有一条有争议待证的要件：对抗图无可对抗，不出图；分析表已出。")
+        return 0
     fig=os.path.join(outdir,"图输入.json")     # 产出目录里不留英文名
     if _run(5, "表→图", sys.executable, os.path.join(HERE,"to_figure.py"), case, fig):   # 表→图，表是唯一的源
         return 1

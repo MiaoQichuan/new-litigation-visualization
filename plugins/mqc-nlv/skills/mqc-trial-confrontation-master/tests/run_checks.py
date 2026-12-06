@@ -22,6 +22,7 @@ fails+= run("管线（含摄入清点、前端校验、出表出图光栅、图�
 fails+= run("出表", [sys.executable,"scripts/build_matrix.py","examples/matrix-input.json",os.path.join(_TMP, "_m.xlsx")])
 fails+= run("图几何自检", [sys.executable,"scripts/check_figure.py",os.path.join(_TMP, "_tcm_out", "庭审对抗图.svg")])
 fails+= run("字段出口", [sys.executable,"tests/coverage_checks.py"])
+fails+= run("按规范：决定性要件经律师确认才标深红、无争议部分不进图", [sys.executable,"tests/spec_checks.py"])
 fails+= run("配色", [sys.executable,"tests/palette_checks.py"])
 fails+= run("编排结构", [sys.executable,"tests/shape_checks.py"])
 fails+= run("摄入分派与完备性对账", [sys.executable,"tests/ingest_checks.py"])

@@ -43,10 +43,14 @@ def convert(M):
     早先每个对抗部分只取一条要件进图，单诉请多争点的案子图上只剩一半：
     一件借款返还纠纷有「款项定性」与「返还条件是否成就」两个争议要件，
     图上只画得出定性那条，对方唯一的实质抗辩整个消失，而表里是有的。"""
-    parts=[]
+    parts=[]; undisputed=[]
     for p in M["parts"]:
         els=[e for cb in p["claim_bases"] for e in cb["elements"]]
-        dis=[e for e in els if e.get("dispute")=="有争议待证"] or els[:1]
+        # 整个对抗部分没有一条有争议待证的要件：不进图（图以有争议的要件为行组，判据 X1 要求图上只有有争议的）。
+        # 原来退而取第一条，于是一条无争议要件被画进对抗图，与 X1 自相矛盾。表里照列，图注写明。
+        dis=[e for e in els if e.get("dispute")=="有争议待证"]
+        if not dis:
+            undisputed.append(p["label"]); continue
         for e in dis:
             parts.append({
             "id": e["id"],
@@ -64,10 +68,11 @@ def convert(M):
     sub=re.sub(r'^庭审对抗分析表[\s\u3000]*[·•・\u30fb]?[\s\u3000]*', "", M["case"]["title"])
     sc=M.get("scope") or {}
     cs=M.get("case") or {}
-    return {"title":"庭审对抗图","subtitle":sub,"parts":parts,
+    note=("本图所据材料范围：缺 " + "、".join(sc["not_obtained"]) if sc.get("not_obtained") else "")
+    return {"title":"庭审对抗图","subtitle":sub,"parts":parts,"undisputed":undisputed,
             "stance":cs.get("stance"), "maturity":(M.get("scope") or {}).get("maturity"),
-            "scope_note": ("本图所据材料范围：缺 " + "、".join(sc["not_obtained"])
-                           if sc.get("not_obtained") else "")}
+            "decisive_confirmed": bool(cs.get("decisive_confirmed")),
+            "scope_note": note}
 
 if __name__=="__main__":
     if {"-h", "--help"} & set(__import__("sys").argv[1:]):   # 只打印用法、什么都不做（原来会把 --help 当成文件名）

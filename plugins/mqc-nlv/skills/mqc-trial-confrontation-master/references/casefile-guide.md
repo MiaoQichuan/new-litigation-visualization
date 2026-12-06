@@ -187,6 +187,7 @@
      "case": {
       "title":    "庭审对抗分析表　·　〔当事人〕〔案由〕（〔审级〕）",
       "stance":   "原告向",
+      "decisive_confirmed": false,   // 律师确认规则判出的决定性要件后改 true，图与表才标深红
       "procedural": "程序站：管辖——…；主体——…；重复起诉——…。三项均不构成裁定驳回起诉的情形。",
       "triage":   "…",
       "counterattacks": [{"kind": "抵销", "handling": "…"}]

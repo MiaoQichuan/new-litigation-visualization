@@ -66,7 +66,9 @@ def check(path):
     # 数深红色块，不数深红出现的总次数：走线与圆点跟着被强调的部分数走，
     # 总次数的上限只能拍脑袋定，且底部多一行红字就会破。色块是「强调了几处」本身。
     blocks=len(re.findall(rf'<rect[^>]*fill="{RED}"', s))
-    ck("L4", 1<=blocks<=3, f"深红色块 {blocks} 个（至多两处强调 + 一条结论）")
+    unconf = "待律师确认" in s                      # 律师未确认决定性要件：图上一处深红都不该有（第五十七条）
+    ck("L4", (blocks==0) if unconf else (1<=blocks<=3),
+       f"深红色块 {blocks} 个（" + ("律师未确认，应为 0" if unconf else "至多两处强调 + 一条结论") + "）")
     ck("M7", not any(abs(l[1]-286)<30 for l in lines if "dash" in s), "抬头区无通栏线穿过")
     # 直角引号「」不是大陆法律文书的写法，图上一处都不许有
     txt_all = "".join(re.findall(r">([^<]*)</text>", s))

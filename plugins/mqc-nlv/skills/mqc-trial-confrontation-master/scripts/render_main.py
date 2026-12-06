@@ -162,7 +162,10 @@ def render(data,out,s=2.2,W=3000):
     # 不是断言一个案子只能有两个决定性要件。争点零散的案子硬指一处反而误导。
     n_emph=sum(1 for p in data["parts"] if p.get("emph"))
     data["scattered"] = n_emph>2
-    if data["scattered"]:
+    # 深红是重点：规则判出了，还要律师确认才标（规范第五十七条：重点由承办律师指定）。
+    # 未确认时照算照列，结论条写「待律师确认」，图与表都不用深红。
+    data["unconfirmed"] = n_emph>0 and not data.get("decisive_confirmed")
+    if data["scattered"] or data["unconfirmed"]:
         for p in data["parts"]: p["emph"]=False
     for p in data["parts"]:
         nl=sum(1 for c in p["cards"] if c["side"]=="claim")
@@ -323,7 +326,7 @@ def render(data,out,s=2.2,W=3000):
         for (t,(h,w,al)),x0 in zip(zip(cells,COLS),xs_):
             ax = x0 if al=="start" else (x0+w*Wi/2 if al=="middle" else x0+w*Wi)
             # 分散态不作单点强调：图上不标，母表也不标，两边同一条纪律
-            fill = RED if (h=="编号" and p.get("_hit") and not data.get("scattered")) else INK2
+            fill = RED if (h=="编号" and p.get("_hit") and not data.get("scattered") and not data.get("unconfirmed")) else INK2
             fam  = f' font-family="{TITLE_FONT}" font-weight="700"' if h=="编号" else ""
             txt  = wrap_w(str(t), w*Wi-14*s, 13*s)[0]
             o.append(f'<text x="{ax:.0f}" y="{cy_:.0f}" font-size="{13*s:.0f}" fill="{fill}" '
@@ -334,18 +337,21 @@ def render(data,out,s=2.2,W=3000):
     # 结论条却只报第一处，图表内部自相矛盾。
     concl = ('决定性要件 · ' + ' ／ '.join((p.get("concl") or p["label"]) for p in emph) if emph else
              (f'决定性要件 {n_emph} 处，争点分散：' + " / ".join(p["id"] for p in data["parts"] if p.get("_hit"))
-              if data.get("scattered") else ""))
+              if data.get("scattered") else
+              ('规则判出的决定性要件（待律师确认，确认前不标深红）：' + " / ".join(p["id"] for p in data["parts"] if p.get("_hit"))
+               if data.get("unconfirmed") else "")))
     # T6 图例三行整宽排在上，结论条另起一行排在其下，两者纵向分开——
     # 挤在同一行放不下：图例本身就占满幅宽，分散态下结论条又要列出全部编号，
     # 一路向左压到图例上去（实测四处决定性要件时压住两行）。
-    LEG_H = (80 if data.get("scope_note") else 60)*s
+    LEG_H = (60 + (20 if data.get("scope_note") else 0) + (20 if data.get("undisputed") else 0))*s
     if concl:
         # 宽度由文字反解，不写死比例：标题变长时钉死的 0.46 会让字溢出红块
         fs = 16*s
         while fs > 12*s and text_w(concl,fs)+56*s > Wc: fs -= 0.5*s
         cy = ey + LEG_H
         cw=min(Wc, max(Wc*0.46, text_w(concl,fs)+56*s)); cx=xL+Wc-cw
-        o.append(f'<rect x="{cx:.0f}" y="{cy:.0f}" width="{cw:.0f}" height="{50*s:.0f}" rx="{10*s:.0f}" fill="{RED}"/>')
+        bar = INK if data.get("unconfirmed") else RED          # 未经律师确认，结论条不用深红
+        o.append(f'<rect x="{cx:.0f}" y="{cy:.0f}" width="{cw:.0f}" height="{50*s:.0f}" rx="{10*s:.0f}" fill="{bar}"/>')
         o.append(f'<text x="{cx+cw/2:.0f}" y="{cy+32*s:.0f}" font-size="{fs:.0f}" font-weight="700" '
                  f'fill="#FFFFFF" text-anchor="middle">{concl}</text>')
     o.append(f'<text x="{xL:.0f}" y="{ey+20*s:.0f}" font-size="{12*s:.0f}" fill="{NOTE}">'
@@ -353,12 +359,17 @@ def render(data,out,s=2.2,W=3000):
              + f'判据：有争议 × 客观证明责任在提出请求的一方 × 现有证据未达证明标准，三条同时命中即决定性要件</text>')
     o.append(f'<text x="{xL:.0f}" y="{ey+40*s:.0f}" font-size="{12*s:.0f}" fill="{NOTE}">'
              + ("本案命中三处以上，按分散态出图：不作单点强调，决定性要件逐项见表 ｜ "
-                if data.get("scattered") else "深红＝决定性要件与其走线 ｜ ")
+                if data.get("scattered") else ("决定性要件待律师确认，图上暂不用深红 ｜ " if data.get("unconfirmed") else "深红＝决定性要件与其走线 ｜ "))
              + f'浅灰双向线＝四段对位 ｜ 通栏虚线＝对抗部分分界 ｜ 详细内容见 Excel 母表</text>')
     if data.get("scope_note"):
         # S2 材料不全是庭前常态，但必须写在图上。不写，读图的人会默认它看过全部卷宗。
         o.append(f'<text x="{xL:.0f}" y="{ey+60*s:.0f}" font-size="{12*s:.0f}" font-weight="700" fill="{INK}">'
                  f'{data["scope_note"]}　该部分攻防以未获取留位，不作对方未主张处理</text>')
+    if data.get("undisputed"):
+        # 没有争议要件的对抗部分不进图（见 to_figure），但不能让读者以为这些请求不存在
+        yy = ey + (80 if data.get("scope_note") else 60)*s
+        o.append(f'<text x="{xL:.0f}" y="{yy:.0f}" font-size="{12*s:.0f}" fill="{INK2}">'
+                 f'没有争议、不上图的部分（分析表里有）：{"、".join(data["undisputed"])}</text>')
     Htot=ey+LEG_H+(50*s if concl else 0)+30*s
 
     body=(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Htot:.0f}" viewBox="0 0 {W} {Htot:.0f}" '
