@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- `scripts/firm_accent.py` (2026-12-06): one shared implementation of the firm-style accent swap used by V2 (timeline)
+  and V3 (relation map). Reads the V7 firm-style file, validates it with the same rules as V6 (not grey; contrast ≥ 4.5
+  as text on white and under white text; no monochrome), swaps only the base style's accent colour, and can map it back
+  so the guards check the figure against the base palette. Nothing in V1's own output changes.
+
 ### Fixed
 - **A number could be split across two lines** (「转账79 / 6039.55元」). `common.wrap` now treats a run of digits
   (with thousands separators, decimal point, date hyphens/slashes, colon, percent) as one atom, for every caller —

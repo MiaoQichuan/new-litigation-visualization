@@ -4,6 +4,13 @@ import re, sys, math
 STUB = 22
 import os as _os, tempfile as _tf
 s = open(sys.argv[1] if len(sys.argv) > 1 else _os.path.join(_tf.gettempdir(), "skel.svg"), encoding="utf-8-sig").read()
+# 律所风格的图：律所主色换回基础风格的原色，按基础风格的色板与规矩核（见 firm.py）
+try:
+    import firm as _firm
+    _FIRM = re.search(r'<svg[^>]*data-nlv-firm="([^"]*)"', s)
+    s = _firm.normalize(s)
+except ImportError:
+    _FIRM = None
 # 只把主体的矩形当障碍。标签的白底衬也是 rect，但它是用来遮断线的，
 # 不该被判成节点——否则每一处底衬都会报成一次穿越。
 # 只有主体的矩形算障碍。标签白底也是 rect，把它当主体会凭空报出一堆穿越，
@@ -554,7 +561,9 @@ if _st:
     _bad = sorted(_used - PALETTE.get(_sty, set()))
     _sq = len(re.findall(r'<rect data-kind="node"(?![^>]*\srx="[1-9])', s)) if _sty == "奇川风" else 0
     ck("G19", _sty in PALETTE and not _bad and not _sq,
-       f"配色就是所选风格「{_sty}」（色板外颜色 {len(_bad)} 种，直角模块 {_sq} 个）")
+       f"配色就是所选风格「{_sty}」"
+       + (f"·律所风格「{_FIRM.group(1)}」（主色换回原色后核）" if _FIRM else "")
+       + f"（色板外颜色 {len(_bad)} 种，直角模块 {_sq} 个）")
     if _bad:
         print("        色板外：" + "、".join(_bad[:5]))
 else:

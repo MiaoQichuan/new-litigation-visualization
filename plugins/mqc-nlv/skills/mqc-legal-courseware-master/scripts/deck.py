@@ -1051,9 +1051,18 @@ def compose(deck, idx, base_dir=".", cache=None, paste=False):
             _pv = P_.for_figure(mod, base_dir, info["anchors"])   # V2 / V3 图旁边的出处记录：每件事、每个主体与关系出自哪里
             if _pv:
                 info["prov"] = _pv
+            _fa = re.search(r'<svg[^>]*data-nlv-firm-accent="(#[0-9A-Fa-f]{6})"', mod["svg"]) \
+                if frep["style"] == "律所风格" else None
             if firm and frep["style"] in STYLES:
                 w_ = (f"这张图是{frep['style']}的原色（{mod.get('from') or 'V1–V5'}），与律所风格的主色不同；"
-                      f"V7 不改别的模块的图，可以回原模块出白描版，放在律所风格里更协调")
+                      f"V7 不改别的模块的图：时间轴（V2）、关系图（V3）可以回原模块用同一份律所风格重出，"
+                      f"其余模块可以出白描版，放在律所风格里更协调")
+            elif firm and _fa and _fa.group(1).upper() != str((firm.get("colors") or {}).get("accent") or "").upper():
+                w_ = (f"这张图用的律所主色 {_fa.group(1).upper()} 与本课件的律所风格不同；"
+                      f"请回原模块用本课件的律所风格文件重出")
+            else:
+                w_ = None
+            if w_:
                 info["warnings"].append(w_)
                 rep["warnings"].append(f"第 {idx + 1} 页：{w_}")
             info["problems"] += frep["problems"]
