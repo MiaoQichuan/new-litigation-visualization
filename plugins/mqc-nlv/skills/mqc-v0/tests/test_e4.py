@@ -31,7 +31,7 @@ expect("日期记载不一" in r0.stdout and "以哪一条为准" in r0.stdout a
        "进料后先逐条问记载不一，再问重点", r0.stdout[-500:])
 rc, out = run("next", c)
 expect("同意按这个方案出图吗" in out and "取舍清单" in out and "LF06" in out, "方案前问过记载不一，方案列出取舍清单", out)
-expect(st(c)["decisions"] == [{"of": "LF03", "pick": 2, "by": "律师", "why": "以银行转账回单为准"}], "律师按材料名选的那一条记成裁决", st(c).get("decisions"))
+expect(st(c)["decisions"] == [{"of": "LF03", "pick": 2, "by": "律师", "why": "按银行转账回单为准"}], "律师按材料名选的那一条记成裁决", st(c).get("decisions"))
 
 # 2 「你看着办」不是同意
 rc, out = run("said", c, "OK", "你看着办")

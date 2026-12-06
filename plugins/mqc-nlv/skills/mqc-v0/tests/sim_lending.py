@@ -97,7 +97,7 @@ nlv("next", case)
 nlv("said", case, "V1", "看过了，没有漏")
 rc, out = nlv("next", case)
 # 记载不一：引擎问哪一条就答哪一条（按 waiting），剧本里没写的一律「先不定」
-D_ANS = {"D-LF03": "以银行转账回单为准", **({"D-LF09": "以答辩状为准"} if os.environ.get("SIM_TEAM") else {}), "D-LF06": "你看着办" if os.environ.get("SIM_LEAVE_D") else "先不定"}
+D_ANS = {"D-LF03": "按银行转账回单为准", **({"D-LF09": "以答辩状为准"} if os.environ.get("SIM_TEAM") else {}), "D-LF06": "你看着办" if os.environ.get("SIM_LEAVE_D") else "先不定"}
 for _ in range(20):
     w = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "nlv.py"), "waiting", case], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     if not w.startswith("D-"):
