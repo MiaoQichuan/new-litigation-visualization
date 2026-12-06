@@ -21,7 +21,7 @@ def chain(B, O):
 
 B0 = json.load(open(os.path.join(HERE, "..", "examples", "lending+分析层.nlv.json"), encoding="utf-8"))
 B = copy.deepcopy(B0); B["coordinate"]["audience"] = ["团队内部"]
-B["decisions"] = [{"of": "LF03", "pick": 1, "by": "律师", "why": "测试：以银行回单为准"}, {"of": "LF09", "pick": 1, "by": "律师", "why": "测试"}]
+B["decisions"] = [{"of": "LF03", "pick": 1, "by": "律师", "why": "测试：按银行回单为准"}, {"of": "LF09", "pick": 1, "by": "律师", "why": "测试"}]
 O = tempfile.mkdtemp(); rc, out = chain(B, O)
 expect(rc == 0 and all(f"{m}：投影" in out for m in ("V5", "V8", "V1", "V6", "V7")) and "回不去 ['" not in out and "漏出 ['" not in out,
        "五个模块都从同一份底稿出成，产物标识全部回到底稿编号、无漏出", out)

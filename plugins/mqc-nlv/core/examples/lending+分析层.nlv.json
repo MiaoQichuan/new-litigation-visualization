@@ -1082,7 +1082,7 @@
         "conf_law": "中",
         "conf_evid": "中",
         "source": "未核验规范",
-        "todo": "调取银行流水核对到账金额",
+        "todo": "向银行调取流水核对到账金额",
         "figure_ref": "—",
         "court_standard": "自然人之间借款合同自提供借款时成立；预先扣除的利息应从本金中扣除。",
         "response_burden": "claim",
