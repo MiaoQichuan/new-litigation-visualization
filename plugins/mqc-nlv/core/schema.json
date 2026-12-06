@@ -1,0 +1,927 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "$id": "nlv-base/0",
+ "title": "新诉讼可视化案件底稿 nlv-base/0（原型，拟议）",
+ "description": "一份底稿，多份投影。外观不进底稿。枚举写进格式，不写进提示（机器版规范规矩 1，T-021 教训）。",
+ "type": "object",
+ "required": [
+  "schema",
+  "meta",
+  "materials",
+  "elements"
+ ],
+ "properties": {
+  "schema": {
+   "const": "nlv-base/0"
+  },
+  "meta": {
+   "type": "object",
+   "required": [
+    "id",
+    "title"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1
+    },
+    "cause": {
+     "type": "string"
+    },
+    "pack": {
+     "enum": [
+      "general",
+      "construction",
+      "lending",
+      "sale",
+      "lease",
+      "tort",
+      "family",
+      "labor"
+     ]
+    },
+    "program": {
+     "type": "string"
+    },
+    "unit": {
+     "enum": [
+      "元",
+      "万元"
+     ]
+    },
+    "cutoff": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "baseline": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "spec": {
+     "type": "string"
+    },
+    "rulepack": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "coordinate": {
+   "type": "object",
+   "properties": {
+    "audience": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     }
+    },
+    "stage": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "goals": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "thesis": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "assumptions": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "client": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "description": "律师代理哪一方（主体编号）；需求确认时问"
+    }
+   }
+  },
+  "materials": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "lines"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^L-\\d{2,3}$"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "statement",
+       "record",
+       "edata",
+       "testimony"
+      ]
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "acquired": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "handling": {
+      "enum": [
+       "原件",
+       "原文",
+       "译文",
+       "二手概括",
+       null
+      ]
+     },
+     "source": {
+      "enum": [
+       "当事人自述",
+       "书证",
+       "电子数据",
+       "第三方证据",
+       "鉴定意见",
+       "公证文书",
+       "裁判文书",
+       "己方单方制作的单据",
+       "转述",
+       "公开信息",
+       "公开查询记录",
+       "调解书",
+       "外国裁判文书",
+       "外国法律条文",
+       "范本",
+       null
+      ],
+      "description": "来源（第三十五条第一项）。不写时按材料类型推出：陈述→当事人自述，书证→书证，电子数据→电子数据，证言→第三方证据"
+     },
+     "background": {
+      "type": "boolean",
+      "description": "只作背景、不含事实的材料，逐句判定可整份免判"
+     },
+     "reconcile": {
+      "type": "object",
+      "description": "完备性对账（并入 V4，功能总清单 1-2）：材料声明几页、读了几页、哪几页读不出。字段名用 V4 的 reconcile：V8 已有 pages（整数，页数），不能占用（12-05 测试发现）",
+      "required": [
+       "declared",
+       "read"
+      ],
+      "properties": {
+       "declared": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "read": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "unreadable": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "confirm": {
+      "enum": [
+       "未提交",
+       "已提交",
+       "已质证",
+       "法院认定",
+       "生效确认",
+       "未被采纳",
+       "法院认定（生效待核）",
+       null
+      ],
+      "description": "程序确认（第三十五条第二项），按材料记；节点升降见附件三第二节"
+     },
+     "dated": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+      "description": "材料形成的日期，可只到年或月；元素的出现时点由它推出（第三十三条）"
+     },
+     "side": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "材料由哪一方提交（主体编号或「法院」）；争议码据此推出"
+     },
+     "dated_note": {
+      "type": "string",
+      "description": "日期不详、落款不清、空白时写明原因（如「落款不清，履行期 2025-05-31 前」）"
+     },
+     "submitted": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "提交日期（与形成日期不同时写）；程序确认「已提交」据此"
+     },
+     "parts": {
+      "type": "array",
+      "description": "一份材料里装了几件文书（节选、函件、凭证）各有日期时，逐件列：{name, dated}",
+      "items": {
+       "type": "object",
+       "required": [
+        "name"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "dated": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+        },
+        "lines": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "minItems": 2,
+         "maxItems": 2
+        }
+       }
+      }
+     },
+     "transcribed": {
+      "enum": [
+       "扫描件转录",
+       "拍摄件转录",
+       "OCR未校对",
+       "语音转写",
+       null
+      ],
+      "description": "原文经转录或识读得来的，写明方式；可靠度低一档，照录以原件为准"
+     },
+     "language": {
+      "type": "string",
+      "description": "原文语言（非中文时写，如 en）；图上用译文时另记译者"
+     },
+     "translator": {
+      "type": "string",
+      "description": "译者（材料是外文、图上用了译文时写）"
+     },
+     "proofread": {
+      "type": "boolean",
+      "description": "识读稿已经人工逐字校对过（第 91 项：OCR 未校对的不上对外的图）"
+     }
+    }
+   }
+  },
+  "elements": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "type"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "主体",
+       "客体",
+       "事实",
+       "主张",
+       "争点",
+       "法律关系",
+       "规范",
+       "事务",
+       "期限"
+      ]
+     },
+     "state": {
+      "enum": [
+       "已发生",
+       "约定",
+       "推定",
+       "拟议",
+       "假设"
+      ]
+     },
+     "stance": {
+      "enum": [
+       "我方",
+       "对方",
+       "裁判",
+       "第三方",
+       "共识"
+      ]
+     },
+     "dispute": {
+      "enum": [
+       "无争议",
+       "有争议",
+       "待定"
+      ]
+     },
+     "recs": {
+      "type": "array",
+      "items": {
+       "$ref": "#/definitions/rec"
+      }
+     },
+     "by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "这条说法是谁说的：主体编号，或「法院」。「我方、对方」不存，由需求确认里的代理方推出（多案试转 12-05：判决书里没有我方）"
+     },
+     "parent": {
+      "type": "string",
+      "description": "争点的上一级争点（对照 CaseMap 的争点层级，功能总清单 1-12）"
+     },
+     "assess": {
+      "type": "object",
+      "required": [
+       "effect",
+       "by"
+      ],
+      "description": "对律师代理一方是有利还是不利，并写理由（对照 Relativity，1-12）。属法律分析，须写明是谁判的；模型判的只是建议，律师确认后才算",
+      "properties": {
+       "effect": {
+        "enum": [
+         "有利",
+         "不利",
+         "中性",
+         "待定"
+        ]
+       },
+       "why": {
+        "type": "string"
+       },
+       "by": {
+        "enum": [
+         "律师",
+         "模型建议"
+        ]
+       }
+      }
+     },
+     "role": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "这件事在本类案件里是哪个要点（沿用 V8 的 role，取值见 V8 web/src/packs.js）"
+     },
+     "source": {
+      "type": "string",
+      "description": "人工改的来源；与材料推出的不同时须写 override_why"
+     },
+     "confirm": {
+      "type": "string",
+      "description": "人工改的程序确认；须写 override_why"
+     },
+     "handling": {
+      "type": "string",
+      "description": "人工改的转手程度；须写 override_why"
+     },
+     "override_why": {
+      "type": "string",
+      "description": "人工改三码的理由（第三十五条：变更留痕，写时间、原因和依据）"
+     },
+     "post": {
+      "type": "boolean",
+      "description": "期后事项：状态基准日之后才发生的事实（第七条），只能另行标注，不改写基准日的状态"
+     },
+     "cite": {
+      "type": "object",
+      "description": "规范、判例的结构化出处（功能 1-8，学案图）。法条：law、article（第X条）、clause、version；判例：caseNo、court",
+      "properties": {
+       "law": {
+        "type": "string"
+       },
+       "article": {
+        "type": "string",
+        "pattern": "^第[一二三四五六七八九十百千零〇]+条(之[一二三四五六七八九十]+)?$"
+       },
+       "clause": {
+        "type": "string",
+        "pattern": "^第[一二三四五六七八九十]+[款项目]"
+       },
+       "version": {
+        "type": "string",
+        "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?"
+       },
+       "caseNo": {
+        "type": "string",
+        "pattern": "^[（(]\\d{4}[)）].+?\\d+号$"
+       },
+       "court": {
+        "type": "string"
+       },
+       "verified": {
+        "enum": [
+         "已核",
+         "未核"
+        ]
+       }
+      }
+     },
+     "court_level": {
+      "enum": [
+       "一审",
+       "二审",
+       "再审",
+       "原审",
+       "本审级"
+      ],
+      "description": "法院观点出自哪一审级；给审判人员的图不写本审级尚未作出的法院观点（第二十一条）"
+     },
+     "adverse": {
+      "type": "string",
+      "description": "对我方不利的元素属第四十三至四十六条哪种情形；只在底稿，不上对外的图（第三十三条）"
+     },
+     "order_after": {
+      "type": "string",
+      "description": "日期不详的事：排在哪件事之后（第 91 项）。时间轴按先后放、标「日期不详」，不放到具体日子上"
+     },
+     "due": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "期限届满日（期限类，第 91 项）"
+     },
+     "basis": {
+      "enum": [
+       "法定",
+       "约定",
+       "单方要求",
+       "内部安排"
+      ],
+      "description": "期限的依据（第九十三条：法定写依据，约定写条款号，内部安排写明）"
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "主体"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "name"
+       ],
+       "properties": {
+        "id": {
+         "pattern": "^A\\d{2}$"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "客体"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "name",
+        "recs"
+       ],
+       "properties": {
+        "id": {
+         "pattern": "^O\\d{2}$"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "事实"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "text",
+        "recs",
+        "state"
+       ],
+       "properties": {
+        "id": {
+         "pattern": "^[A-Z]?F\\d{2,3}$"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "主张"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "text",
+        "recs"
+       ],
+       "properties": {
+        "id": {
+         "pattern": "^C\\d{2}$"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "争点"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "text"
+       ],
+       "properties": {
+        "id": {
+         "pattern": "^I\\d{2}$"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "法律关系"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "from",
+        "to",
+        "label",
+        "recs",
+        "state"
+       ],
+       "properties": {
+        "id": {
+         "pattern": "^R\\d{2}$"
+        },
+        "kind": {
+         "enum": [
+          "持股",
+          "债权",
+          "担保",
+          "任职",
+          "亲属",
+          "合同当事人",
+          "代理",
+          "标的",
+          "其他"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "规范"
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "id": {
+         "pattern": "^N\\d{2}$"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "type": {
+         "const": "事务"
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "id": {
+         "pattern": "^T\\d{2}$"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "links": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "minItems": 2
+   }
+  },
+  "decisions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "of",
+     "pick"
+    ],
+    "properties": {
+     "of": {
+      "type": "string"
+     },
+     "pick": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "why": {
+      "type": "string"
+     },
+     "by": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "changes": {
+   "type": "array"
+  },
+  "projections": {
+   "type": "array"
+  },
+  "qc": {
+   "type": "array"
+  },
+  "readings": {
+   "type": "array",
+   "description": "逐句判定（并入 V2，功能总清单 1-9）：每份材料的每一行要么对应一个或几个元素，要么写明为什么不算。没判定的行由程序列出，这是查「说少」（漏抽）唯一能机检的口子。",
+   "items": {
+    "type": "object",
+    "required": [
+     "d",
+     "ln",
+     "verdict"
+    ],
+    "properties": {
+     "d": {
+      "type": "string",
+      "pattern": "^L-\\d{2,3}$"
+     },
+     "ln": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "verdict": {
+      "enum": [
+       "事实",
+       "非事实",
+       "背景"
+      ]
+     },
+     "els": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "why": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "checklist": {
+   "type": "array",
+   "description": "要点清单的律师结论（功能总清单 1-13）：某个要点在材料里确实没有，由律师写明；程序不替律师判「没有」",
+   "items": {
+    "type": "object",
+    "required": [
+     "role",
+     "status",
+     "by"
+    ],
+    "properties": {
+     "role": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "材料里没有",
+       "不适用"
+      ]
+     },
+     "why": {
+      "type": "string"
+     },
+     "by": {
+      "enum": [
+       "律师",
+       "模型建议"
+      ]
+     }
+    }
+   }
+  },
+  "analysis": {
+   "type": "object",
+   "required": [
+    "by",
+    "parts"
+   ],
+   "description": "法律分析层（功能 1-10）：请求权基础、要件、举证责任、争点、前景。沿用 V5 庭审对抗图的输入结构（case、claims、scope、parts），V5 的判据由 V5 自己核（可合可拆纪律 1）；V0 只加 by 与 *_ref，指回底稿编号。诉请上可写 outcome_prospect（结果前景，只用附件三第五节三档：依据较充分、存在争议、不利因素较多）；要件上的 prospect 是证明前景，不同",
+   "properties": {
+    "by": {
+     "enum": [
+      "律师",
+      "模型建议"
+     ]
+    },
+    "parts": {
+     "type": "array"
+    }
+   }
+  },
+  "focus": {
+   "type": "array",
+   "maxItems": 2,
+   "items": {
+    "type": "string"
+   },
+   "description": "律师指定的重点（第五十七条，至多两处）：元素编号；投影时只这几处可以强调"
+  },
+  "style": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "风格（第十条，风格参数）：奇川风、白描、歸藏风，或律所风格名；不指定用默认（奇川风）"
+  }
+ },
+ "definitions": {
+  "rec": {
+   "type": "object",
+   "required": [
+    "d",
+    "q",
+    "p"
+   ],
+   "properties": {
+    "d": {
+     "type": "string",
+     "pattern": "^L-\\d{2,3}$"
+    },
+    "loc": {
+     "type": "string"
+    },
+    "q": {
+     "type": "string",
+     "minLength": 1,
+     "description": "日期引语：证明日期的那一行，照录"
+    },
+    "qx": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "内容引语：这件事本身，照录（投影试验第三节第 3 条）"
+    },
+    "raw": {
+     "type": "string"
+    },
+    "s": {
+     "type": "string",
+     "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$"
+    },
+    "e": {
+     "type": "string",
+     "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$"
+    },
+    "p": {
+     "enum": [
+      "day",
+      "month",
+      "range",
+      "approx",
+      "arange",
+      "none"
+     ]
+    },
+    "amt": {
+     "type": "number"
+    },
+    "inf": {
+     "type": "string"
+    },
+    "ln": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "所引的是材料第几行（从 0 起）。写了就逐行核：引语与日期原文都须在这一行里（真实错误测试 12-05：只按整份材料核，会放过引错行、跨行拼接）"
+    },
+    "anchor": {
+     "type": "object",
+     "required": [
+      "el"
+     ],
+     "properties": {
+      "el": {
+       "type": "string"
+      },
+      "rec": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "description": "相对日期（当日、次日、此时）相对于哪件事的哪条记载；程序据此推出日期（多案试转 12-05：V2 有锚点，V0 原来只能写文字）"
+    },
+    "cur": {
+     "type": "string",
+     "description": "金额的币种（CNY、USD……）；不写按 meta.unit"
+    },
+    "via": {
+     "type": "string",
+     "pattern": "^L-\\d{2,3}$",
+     "description": "这条记载是转述：一手出处在哪份材料（第三十五条说明：转述应写明转述人与被转述人）"
+    },
+    "lns": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "minItems": 2,
+     "description": "表格类材料一件事分在几行（日期、金额、用途各一行）时，列这几行；q、qx、raw 各自须在其中某一行里（第 91 项）"
+    },
+    "tr": {
+     "type": "string",
+     "description": "外文引语的译文；图上照录外文原文、括注译文（第 91 项）"
+    }
+   }
+  }
+ }
+}
