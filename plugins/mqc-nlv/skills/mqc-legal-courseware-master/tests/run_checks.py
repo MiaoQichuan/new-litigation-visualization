@@ -794,6 +794,27 @@ def t_firm(td):
         warn_fig |= any("白描" in w for w in rep_["warnings"])
     check("律所风格：整套示例课件都能拼、只用律所风格的颜色", not bad_pages, bad_pages)
     check("律所风格：V1–V5 的图不拒，提醒回原模块出白描版", warn_fig)
+    # V2、V3 按律所风格出的图（2026-12-06）：同一份律所风格 → 不再提醒；主色不同 → 提醒重出；放进普通课件 → 拦
+    _fs = os.path.join(ROOT, "..", "mqc-litigation-visual-redraw", "scripts")
+    sys.path.insert(0, _fs)
+    import firm_accent as FA
+    _v3 = os.path.join(proj, "assets", "v3-relation.svg"); _orig = open(_v3, encoding="utf-8").read()
+    def _fig_warn(acc, deck_):
+        _f = FA.load({"name": "示例律所风", "base": "奇川风", "accent": acc}, "奇川风")
+        _svg = re.sub(r"<svg\b", '<svg data-nlv-style="奇川风"', _orig, count=1)
+        open(_v3, "w", encoding="utf-8").write(FA.apply(_svg, _f))
+        try:
+            _, r_ = D.compose(deck_, pno(deck_, "s8"), proj, {})
+        finally:
+            open(_v3, "w", encoding="utf-8").write(_orig)
+        return r_
+    r_ = _fig_warn(FIRM_ACC, d)
+    check("律所风格：V3 用同一份律所风格出的图放进来，不再提醒、能画", not any("s8" in w or "律所主色" in w or "原色" in w for w in r_["warnings"])
+          and not r_["problems"], (r_["warnings"], r_["problems"]))
+    r_ = _fig_warn("#1E4E8C", d)
+    check("律所风格：V3 图用的律所主色与课件不同 → 提醒重出", any("律所主色 #1E4E8C" in w for w in r_["warnings"]), r_["warnings"])
+    r_ = _fig_warn(FIRM_ACC, dict(d, style="奇川风"))
+    check("律所风格的图放进奇川风课件 → 拦下，说回原模块重出", any("律所风格" in p_ and "奇川风" in p_ for p_ in r_["problems"]), r_["problems"])
     svg, _ = D.compose(d, pno(d, "s1"), proj, {})
     check("律所风格：封面是主色满版", f'fill="{FIRM_ACC}" data-role="paper"' in svg)
     svg, _ = D.compose(d, pno(d, "s3"), proj, {})

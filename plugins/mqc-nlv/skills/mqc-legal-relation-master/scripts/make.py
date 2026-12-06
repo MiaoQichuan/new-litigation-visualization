@@ -275,7 +275,7 @@ def load_choice(path, nodes, edges):
     # formats 也要带出来：load_choice 重新整理 choice 时原来只留了风格与强调，
     # 使用者在 choice.json 里选的格式被丢掉，出图仍按默认。
     return dict(style=st, emphasis=dict(nodes=hn, edges=he), label=c.get("label"),
-                formats=list(c.get("formats") or []))
+                formats=list(c.get("formats") or []), firm=c.get("firm"))
 
 
 # ------------------------------------------------------------------ 字排
@@ -412,7 +412,7 @@ def get_layout(nodes, edges, out, relayout, shape="auto"):
 
 
 # ------------------------------------------------------------------ 渲染
-def fingerprint(base, files, style, guard_ok):
+def fingerprint(base, files, style, guard_ok, firm=None):
     """交付指纹：每个交付文件的 SHA-256、所选风格、判据结论。
 
     博主事件（2026-12-05）：交给律师的图里有手工改过、换过风格的，看不出来。
@@ -420,6 +420,8 @@ def fingerprint(base, files, style, guard_ok):
     """
     import hashlib
     rec = {"skill": "mqc-legal-relation-master", "style": style, "guard_ok": bool(guard_ok), "files": {}}
+    if firm:
+        rec["firm"] = {"name": firm["name"], "accent": firm["accent"]}
     for k, v in sorted(files.items()):
         if isinstance(v, str) and os.path.isfile(v):
             rec["files"][os.path.basename(v)] = hashlib.sha256(open(v, "rb").read()).hexdigest()
@@ -599,6 +601,8 @@ def main():
                     help="要出哪几种：svg,png,pptx,vsdx,drawio 或 all；不给就看 choice.json，都没有 = svg,pptx")
     ap.add_argument("--shape", choices=("auto", "wide"), default="auto",
                     help="auto：按读法排（多为竖版，插进 A4 Word 竖着读）；wide：横版，放进 16:9 课件页或投影用")
+    ap.add_argument("--firm", default=None,
+                    help="律所风格文件（V7 课件做出的 style.json）：重点换成律所主色，其余照所选风格；不给就看 choice.json 的 firm")
     a = ap.parse_args()
 
     if a.check:
@@ -660,10 +664,17 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     L = get_layout(nodes, edges, a.out, a.relayout, a.shape)
 
-    import styles, exports, guard_lib, delivery
+    import styles, exports, guard_lib, delivery, firm as firm_mod
     st = choice["style"]
+    FIRM = None
+    if a.firm or choice.get("firm"):
+        try:
+            FIRM = firm_mod.load(a.firm or choice["firm"], st)
+        except firm_mod.FirmError as e:
+            die(f"律所风格用不了：{e}")
     slug = a.name or cf.get("slug") or "relation"
-    base = os.path.join(a.out, f"{slug}-{STYLE_SLUG[st]}")
+    base = os.path.join(a.out, f"{slug}-{STYLE_SLUG[st]}" + ("-firm" if FIRM else ""))
+    st_label = f"{st}·律所风格「{FIRM['name']}」（主色 {FIRM['accent']}）" if FIRM else st
     hot_n, hot_e = set(choice["emphasis"]["nodes"]), set(choice["emphasis"]["edges"])
     master = base + "-master.svg"
 
@@ -674,6 +685,8 @@ def main():
         # 风格写进产物：判据 G19 按它核配色，交出去的图换过颜色、不是所选风格，判不过。
         # 博主事件（2026-12-05）里交出的几张图不是本技能按所选风格出的，当时没有任何东西能发现。
         svg = re.sub(r"<svg\b", f'<svg data-nlv-style="{st}"', svg, count=1)
+        if FIRM:                       # 律所风格：只换重音色，判据换回原色照基础风格核（firm.py）
+            svg = firm_mod.apply(svg, FIRM)
         open(base + ".svg", "w", encoding="utf-8").write(svg)
         try:
             os.remove(master)
@@ -723,6 +736,8 @@ def main():
         want = tuple(k for k in _all if k in _pick) or ("svg", "pptx")
     files, eguard = exports.export_all(base + ".svg", base, style=st, return_guard=True,
                                        formats=tuple(k for k in ("pptx", "vsdx", "drawio") if k in want))
+    if FIRM and isinstance(files.get("pptx"), str) and os.path.isfile(files["pptx"]):
+        firm_mod.patch_pptx(files["pptx"], FIRM)        # 主题色里的重音也换成律所主色
     if "png" in want:
         files["png"] = to_png(base + ".svg", base + ".png", backends)
     emph = "、".join([next(n["name"] for n in nodes if n["id"] == h) for h in choice["emphasis"]["nodes"]] +
@@ -731,7 +746,7 @@ def main():
         emph = None   # 白描、歸藏风不提供强调选项，按选入制写「无（使用者未指定）」
     failed = [x["name"] for x in gres if not x["ok"]]
     warns = [f"{x['name']} {x['msg']}" for x in gres if x.get("warn")]
-    text = delivery.summary(files, style=st, emphasis=emph, guard=(gok, "、".join(failed)),
+    text = delivery.summary(files, style=st_label, emphasis=emph, guard=(gok, "、".join(failed)),
                             scale=f"{len(nodes)} 个主体 {len(edges)} 条关系")
     if warns:
         text += "\n提示：" + "；".join(warns)
@@ -746,7 +761,7 @@ def main():
     open(base + "-checks.txt", "w", encoding="utf-8").write("\n".join(lines) + "\n")
     open(base + "-delivery.txt", "w", encoding="utf-8").write(text + "\n")
     provenance(cf, nodes, edges, os.path.join(a.out, f"{slug}-provenance.md"))
-    fingerprint(base, files, st, gok)
+    fingerprint(base, files, st, gok, FIRM)
     trace_json(nodes, edges, base + "-trace.json")
     print()
     print(text)
@@ -754,7 +769,7 @@ def main():
     # 文字核对清单：图上的结论在这里说清，外部模型不必再去转图、看图核对
     # （时间轴那边实测：读图工具显示不了 PNG 时，模型会反复转格式、做预览页）。
     print("核对清单（核对以此为准，不必查看图片）：")
-    print(f"  规模 {len(nodes)} 个主体 {len(edges)} 条关系｜风格 {st}｜"
+    print(f"  规模 {len(nodes)} 个主体 {len(edges)} 条关系｜风格 {st_label}｜"
           f"强调 {emph.get('label') if isinstance(emph, dict) else emph}")
     _g = {x["name"]: x for x in gres}
     _warns = [x for x in gres if x.get("warn")]

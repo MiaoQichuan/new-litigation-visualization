@@ -98,7 +98,9 @@ def size_of(svg):
 
 
 def style_of(svg):
-    """按颜色认风格：克莱因蓝 → 歸藏风；奇川深红或其淡色 → 奇川风；近黑 #111111 → 白描；只有灰 → 中性（哪种风格都能收）。"""
+    """按颜色认风格（V2、V3 按律所风格出的图认根元素上的标记）：克莱因蓝 → 歸藏风；奇川深红或其淡色 → 奇川风；近黑 #111111 → 白描；只有灰 → 中性（哪种风格都能收）。"""
+    if re.search(r'<svg[^>]*data-nlv-firm-accent="', svg):     # V2、V3 按律所风格出的图（2026-12-06）
+        return "律所风格"
     cs = {c.upper() for c in re.findall(r"#[0-9A-Fa-f]{6}\b", svg)}
     if "#002FA7" in cs:
         return "歸藏风"
