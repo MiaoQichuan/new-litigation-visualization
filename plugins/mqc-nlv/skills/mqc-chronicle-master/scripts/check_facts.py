@@ -56,8 +56,20 @@ def deletions(content, source, OM):
             out.append((cat, w, seg, src.strip()))
     return out
 
+def entail_task(fid, content, source, OM):
+    """蕴含核对（功能 3-4，与时间轴大师同一份规矩）：主要内容删过字、上面的词表又没拦下的，
+    交模型判「删后的话能不能由原句推出」。返回任务或 None。"""
+    sents = [x for x in SENT.findall(source or "") if x.strip()]
+    cands = sents + [a + b for a, b in zip(sents, sents[1:])]
+    sc = strip_p(content)
+    hit = [x for x in cands if is_subsequence(sc, strip_p(x))]
+    if not hit:
+        return None
+    rec = OM.review_event(fid, content, min(hit, key=len).strip())
+    return (OM.entail_tasks([rec]) or [None])[0]
+
 class Report:
-    def __init__(self): self.errs=[]; self.confirm=[]; self.unchecked=[]
+    def __init__(self): self.errs=[]; self.confirm=[]; self.unchecked=[]; self.entail_tasks=[]; self.entail_rule=""
     def bad(self, code, fid, msg): self.errs.append((code, fid, msg))
     def dump(self):
         for fid, cat, w, seg, src in self.confirm:
@@ -66,13 +78,22 @@ class Report:
             print(f"  交付前须律师确认：{len(self.confirm)} 处删字改义（不拒绝出表，但交付清单里逐条列出）")
         for x in self.unchecked:
             print(f"  未核 B5  {x}")
+        if self.entail_tasks:
+            print(f"  待核 蕴含  {len(self.entail_tasks)} 条主要内容删过字、词表没拦下，交付前要判删后的话能不能由原句推出：")
+            for t in self.entail_tasks:
+                print(f"    [{t['id']}] 原句：{t['原句'][:80]}")
+                print(f"         表上：{t['图上']}")
+            for ln in self.entail_rule.replace("「图上」", "「表上」").replace("图上这句话", "表上这句话").splitlines():
+                print("  " + ln)
+            print("  判完写成 entail.json，加 --entail entail.json 重跑；推不出、拿不准的列入须律师确认。")
         if not self.errs:
             print("  全部通过"); return 0
         for c,f,m in self.errs: print(f"  FAIL {c}  {f}  {m}")
         print(f"\n  共 {len(self.errs)} 处不合规，拒绝出表")
         return 1
 
-def check(cf, sources=None):
+def check(cf, sources=None, entail=None):
+    """entail：模型的蕴含核对判断（JSON 数组）；不给就把要核的列为待核。"""
     R=Report(); F=cf["facts"]
     OM = _omission() if sources else None
     if sources and OM is None:
@@ -97,8 +118,13 @@ def check(cf, sources=None):
             if not is_subsequence(strip_p(c), strip_p(sources[f["mid"]])):
                 R.bad("B3",fid,"主要内容不是源文本的子序列（疑似改写或概括）")
             elif OM:
-                for cat, w, seg, src in deletions(c, sources[f["mid"]], OM):
+                dels = deletions(c, sources[f["mid"]], OM)
+                for cat, w, seg, src in dels:
                     R.confirm.append((fid, cat, w, seg, src))
+                if not dels:
+                    t_ = entail_task(fid, c, sources[f["mid"]], OM)
+                    if t_:
+                        R.entail_tasks.append(t_)
         # D 日期
         dc=f.get("date_certainty")
         if dc not in ("exact","month","year","range"):
@@ -147,6 +173,18 @@ def check(cf, sources=None):
     # 这里一度加过一条 E6：同一句 why 重复出现即判为套话。
     # 示例数据当场证伪——两次交付设备都缺交付单据，两条事实写同一句说明是正当的。
     # 重复不等于套话，判据不成立，撤回。真正的套话问题由「证据编号那一类不出注」解决。
+    if R.entail_tasks and OM:
+        R.entail_rule = OM.ENTAIL_RULE
+        if entail is not None:
+            res, probs = OM.entail_ingest(R.entail_tasks, entail)
+            src_of = {t["id"]: t for t in R.entail_tasks}
+            for i_ in OM.entail_need(res):
+                t_ = src_of[i_]
+                R.confirm.append((i_, "蕴含核对", f"{res[i_]['判断']}：{res[i_]['理由']}", "／".join(t_["删去"]), t_["原句"]))
+            R.unchecked += [f"蕴含核对：{p_}" for p_ in probs]
+            ok_n = sum(1 for r_ in res.values() if r_["判断"] == "能推出")
+            print(f"  蕴含核对：{len(res)} 条中 {ok_n} 条判为能推出（模型判断，不算验证）")
+            R.entail_tasks = []
     return R
 
 if __name__=="__main__":
@@ -165,7 +203,11 @@ if __name__=="__main__":
             _stream.reconfigure(encoding="utf-8")
         except Exception:
             pass
-    cf=json.load(open(sys.argv[1],encoding="utf-8-sig"))
-    src=json.load(open(sys.argv[2],encoding="utf-8-sig")) if len(sys.argv)>2 else None
-    print(f"校验 {sys.argv[1]}（{len(cf['facts'])} 条事实）")
-    sys.exit(check(cf,src).dump())
+    _a = sys.argv[1:]
+    ent = None
+    if "--entail" in _a:
+        k = _a.index("--entail"); ent = json.load(open(_a[k + 1], encoding="utf-8-sig")); del _a[k:k + 2]
+    cf=json.load(open(_a[0],encoding="utf-8-sig"))
+    src=json.load(open(_a[1],encoding="utf-8-sig")) if len(_a)>1 else None
+    print(f"校验 {_a[0]}（{len(cf['facts'])} 条事实）")
+    sys.exit(check(cf,src,ent).dump())

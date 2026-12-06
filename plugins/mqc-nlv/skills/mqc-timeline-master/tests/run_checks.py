@@ -5093,6 +5093,14 @@ def main():
     import omission_checks as _omc
     omit_msgs = _omc.main()
     print()
+    # 蕴含核对（2026-12-06）：单独成文件，这里一并跑，不过就记进总结论
+    import subprocess as _sp
+    _ec = _sp.run([sys.executable, os.path.join(HERE, "entail_checks.py")], capture_output=True, text=True,
+                  encoding="utf-8", errors="replace")
+    print("=== 蕴含核对 ===")
+    print(_ec.stdout[-1500:])
+    if _ec.returncode:
+        omit_msgs = list(omit_msgs) + ["蕴含核对没过（tests/entail_checks.py）"]
 
     print("=== 每条守卫故意改坏，必须报错 ===")
     print(f"{'守卫':<34}{'结果':>6}")

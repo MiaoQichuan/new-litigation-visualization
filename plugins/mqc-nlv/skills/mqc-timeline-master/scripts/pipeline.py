@@ -58,7 +58,7 @@ PIPE = _py("pipeline.py")                  # 给用户看的命令：在哪个�
 STATE = "state.json"
 
 
-#: 四份要模型填的 JSON，各自的形状与「什么算对」。
+#: 要模型填的 JSON（原来四份，2026-12-06 加 entail.json），各自的形状与「什么算对」。
 #: 固化这件事的起因：每走一遍我都是手工写这四个文件、形状全靠记着 —— 换个人（或下一个
 #: 会话的我）照着文档也走不通。所以每一步都要能自己打印出模板与判据。
 SHAPES = {
@@ -165,6 +165,18 @@ SHAPES = {
             "交付前要用户确认 —— 所以要紧的限制条件，容量够就留在 head 里",
         ],
         "checker": "check_subsequence / check_capacity",
+    },
+    "entail.json": {
+        "when": "render 之后，出图时列出「还差一步蕴含核对」才要写（清单在 entail-tasks.json）",
+        "shape": '[{"id": "2", "判断": "推不出", "理由": "原句付款以对方书面确认为条件，图上读成无条件付款"}]',
+        "rules": [
+            "entail-tasks.json 里每一条都要有一项，不漏不重；id 照抄",
+            "判断只写 能推出 / 推不出 / 拿不准 之一：假定原句为真，图上的话是否也一定为真、"
+            "不多出原句没有的意思",
+            "推不出、拿不准的，理由写一句；只判这一点，不评判摘要好不好、全不全",
+            "推不出、拿不准的会交用户确认；能推出的不算验证。漏判、写法不对的按拿不准",
+        ],
+        "checker": "check_entail",
     },
 }
 
@@ -1388,9 +1400,14 @@ def _review_omissions(items, S, st, with_index=True, dates_of=None):
         flag = OM.flagged(recs)
         lines = OM.summary_lines(recs, with_index=with_index)
         rows = OM.index_rows(recs) if with_index else []
+        tasks = OM.entail_tasks(recs)
         review = {"flagged": [r["id"] for r in flag],
                   "with_omission": [r["id"] for r in OM.with_omission(recs)],
-                  "acked": not flag}
+                  "acked": not flag and not tasks}
+        if tasks:
+            # 蕴含核对（功能 3-4）：删过字、词表没拦下的，交模型判「删后能不能由原句推出」
+            review["entail"] = {"tasks": tasks, "done": False}
+            json.dump(tasks, open(ENTAIL_TASKS, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     except Exception as exc:                              # noqa: BLE001
         flag = [True]
         lines = [f"未上图核对没有做成（{type(exc).__name__}）：请逐条把图上文字与原句对照，"
@@ -1404,10 +1421,78 @@ def _review_omissions(items, S, st, with_index=True, dates_of=None):
                   "  用户确认可以按摘要交付（或改写 items.json 把要紧的字放回标题后重跑 render），",
                   f"  确认后跑：{PIPE} ack",
                   "  未确认之前，不要把图当作「已完整展示案件事实」交出去。"]
+    if review.get("entail"):
+        lines += _entail_ask_lines(review["entail"]["tasks"])
     review["with_index"] = bool(with_index)
     st["omission_review"] = review
     _save(st)
     return lines, rows
+
+
+ENTAIL_TASKS = "entail-tasks.json"
+
+
+def _entail_ask_lines(tasks):
+    """出图后给模型的话：哪几条要做蕴含核对、怎么判、判完跑什么。"""
+    out = ["", f"还差一步蕴含核对（{len(tasks)} 条）：这几条删过字，词表没有拦下，要判断删后的话能不能由原句推出。"]
+    for t in tasks:
+        out.append(f"    [{t['id']}] 原句：{t['原句']}")
+        out.append(f"         图上：{t['图上']}")
+    out += ["  " + ln for ln in OM.ENTAIL_RULE.splitlines()]
+    out += [f"  清单也写在 {ENTAIL_TASKS}。判完写成 entail.json，跑：{PIPE} entail entail.json",
+            "  判「推不出」「拿不准」的，会和须确认的事项一样交给用户确认；判「能推出」不算验证，只是不再多问。",
+            "  蕴含核对做完之前，不要交付。"]
+    return out
+
+
+def stage_entail(path):
+    """收模型的蕴含核对判断（功能 3-4）。推不出、拿不准的并进须确认的事项，等用户 ack。"""
+    st = _load(STATE, "先跑到 render")
+    rv = st.get("omission_review")
+    if not rv:
+        print("还没出图，没有要核对的。先跑 render。")
+        sys.exit(1)
+    ent = rv.get("entail")
+    if not ent:
+        print("本图没有要做蕴含核对的事项（没删过字，或删的都已交用户确认）。")
+        return
+    if not path:
+        print("用法：" + PIPE + " entail <判断文件.json>")
+        sys.exit(1)
+    try:
+        ans = json.load(open(path, encoding="utf-8-sig"))
+    except FileNotFoundError:
+        print(f"找不到判断文件：{path}")
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"判断文件不是合法的 JSON：{e}")
+        sys.exit(1)
+    res, probs = OM.entail_ingest(ent["tasks"], ans)
+    need = OM.entail_need(res)
+    ent.update(done=True, results=res, need=need, problems=probs)
+    rv["flagged"] = list(dict.fromkeys(list(rv.get("flagged") or []) + need))
+    rv["acked"] = not rv["flagged"]
+    rv.pop("acked_at", None)
+    st["omission_review"] = rv
+    _save(st)
+    for p_ in probs:
+        print(f"  注意：{p_}")
+    ok_n = sum(1 for r in res.values() if r["判断"] == "能推出")
+    print(f"蕴含核对：{len(res)} 条中 {ok_n} 条判为能推出（模型判断，不算验证）。")
+    if need:
+        tasks = {str(t["id"]): t for t in ent["tasks"]}
+        print(f"  ！{len(need)} 条判为推不出或拿不准，交付前须请用户确认：")
+        for i in need:
+            t, r = tasks[i], res[i]
+            print(f"    [{i}] 图上：{t['图上']}")
+            print(f"         原句：{t['原句']}")
+            print(f"         {r['判断']}：{r['理由']}")
+        print("  把这几条原样给用户看：用户确认可以按摘要交付（或改写 items.json 把字放回标题后重跑 render），")
+        print(f"  确认后跑：{PIPE} ack")
+    elif rv["flagged"]:
+        print(f"  另有事项 {'、'.join(rv['flagged'])} 删去的部分含限制性表述，仍须用户确认后跑：{PIPE} ack")
+    else:
+        print("  没有要用户确认的，可以交付。")
 
 
 def _print_checklist(m):
@@ -1751,6 +1836,7 @@ STEPS = [
     ("capacity",       "代码", "按真实骨架算形态与容量", "skeleton.json"),
     ("title '…'",      "模型", "图名（容量内）", ""),
     ("render <出图.svg>", "代码", "校验 → 出图 → 顺带写溯源索引", "items.json"),
+    ("entail <判断.json>", "模型", "删过字、词表没拦下的：判删后能不能由原句推出", "entail.json"),
 ]
 
 
@@ -1785,9 +1871,15 @@ def stage_next():
     # 出过图、但还有限制性表述没经用户确认：这一步优先于其余一切。
     # 图文件已经在磁盘上，最容易出事的就是在这时把它当成定稿交出去。
     _rv = st.get("omission_review")
+    if _rv and (_rv.get("entail") or {}).get("tasks") and not _rv["entail"].get("done"):
+        print(f"已出图，但还差蕴含核对：{len(_rv['entail']['tasks'])} 条删过字的事项，要判断删后的话能不能由原句推出。")
+        print(f"  清单在 {ENTAIL_TASKS}（判法见 render 的输出），判完写成 entail.json 后跑：")
+        print(f"  {PIPE} entail entail.json")
+        print("  核对与确认之前不要交付。")
+        return
     if _rv and not _rv.get("acked"):
         print(f"已出图，但还差一步确认：事项 {'、'.join(_rv.get('flagged') or [])} "
-              f"删去的部分含限制性表述，没有画到图上。")
+              f"删去的部分含限制性表述，或蕴含核对判为删后意思变了，没有画到图上。")
         print("  把 render 打印的「未上图核对」那几条给用户看，用户确认后跑：")
         print(f"  {PIPE} ack")
         print("  确认之前不要交付。")
@@ -1850,8 +1942,11 @@ def stage_ack():
     if not rv:
         print("还没出图，没有可确认的未上图事项。先跑 render。")
         sys.exit(1)
+    if (rv.get("entail") or {}).get("tasks") and not rv["entail"].get("done"):
+        print(f"还差蕴含核对，先跑：{PIPE} entail entail.json（判法见 render 的输出）")
+        sys.exit(1)
     if not rv.get("flagged"):
-        print("本图没有命中限制性表述的未上图事项，不需要确认。")
+        print("本图没有要确认的未上图事项，不需要确认。")
         return
     rv["acked"] = True
     rv["acked_at"] = datetime.datetime.now().isoformat(timespec="seconds")
@@ -1956,6 +2051,8 @@ if __name__ == "__main__":
         sys.exit(0)
     if cmd == "ack":
         stage_ack()
+    elif cmd == "entail":
+        stage_entail(sys.argv[2] if len(sys.argv) > 2 else "")
     elif cmd == "mark":
         stage_mark(sys.argv[2] if len(sys.argv) > 2 else "")
     elif cmd == "next":
