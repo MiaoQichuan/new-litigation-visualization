@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""材料格式：.txt（UTF-8 与 GBK）、.docx、有文字层的 PDF 都能加，读出的行与原文一致；乱码、图片说清怎么办，不当作已读。"""
+import json, os, subprocess, sys, tempfile
+for _s in (sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8")
+    except Exception: pass
+HERE = os.path.dirname(os.path.abspath(__file__)); NLV = os.path.join(HERE, "..", "scripts", "nlv.py")
+fails = []
+def expect(c, n, d=""):
+    print(("  OK    " if c else "  FAIL  ") + n + ("" if c else f"  → {str(d)[-300:]}"))
+    if not c: fails.append(n)
+def run(*a):
+    r = subprocess.run([sys.executable, NLV, *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout + r.stderr
+LINES = ["借条", "今借到张三人民币伍拾万元整（¥500,000），借期一年。", "借款人：李四　2023年3月1日"]
+d = tempfile.mkdtemp(); case = os.path.join(d, "案件"); run("init", case, "--pack", "lending", "--title", "测试")
+def mats():
+    st = json.load(open(os.path.join(case, ".nlv", "state.json"), encoding="utf-8"))
+    return st["materials"]
+try:
+    import docx
+    p = os.path.join(d, "借条.docx"); doc = docx.Document()
+    for l in LINES: doc.add_paragraph(l)
+    doc.save(p)
+    rc, out = run("add", case, p, "--as", "书证")
+    m = mats()[-1] if mats() else {}
+    norm = lambda xs: [x.replace("\u3000", " ") for x in xs]      # 读取器把全角空格规范成半角（与时间轴大师同一套规矩）
+    expect(rc == 0 and norm(m.get("lines") or []) == norm(LINES), "Word（.docx）：按段落读成行，与原文一致", (out, m.get("lines")))
+except ImportError:
+    print("  SKIP  本机没有 python-docx，跳过 .docx")
+try:
+    from reportlab.pdfgen import canvas
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+    p = os.path.join(d, "回单.pdf"); c = canvas.Canvas(p); c.setFont("STSong-Light", 12)
+    for i, l in enumerate(["银行转账回单", "转账金额：480,000.00元", "日期：2023年3月3日"]):
+        c.drawString(72, 750 - 20 * i, l)
+    c.save()
+    rc, out = run("add", case, p, "--as", "书证")
+    m = mats()[-1] if mats() else {}
+    expect(rc == 0 and any("480,000.00" in l for l in m.get("lines") or []), "有文字层的 PDF：读出文字成行", (out, m.get("lines")))
+except ImportError:
+    print("  SKIP  本机没有 reportlab，跳过 PDF")
+p = os.path.join(d, "短信.txt"); open(p, "w", encoding="gbk").write("张三：请于6月15日前还款。\n")
+rc, out = run("add", case, p, "--as", "电子数据")
+expect(rc == 0 and mats()[-1]["lines"] == ["张三：请于6月15日前还款。"], "GBK 编码的 .txt（中文 Windows 记事本）：照常读对", out)
+p = os.path.join(d, "乱码.txt"); open(p, "wb").write(bytes(range(128, 256)) * 4)
+rc, out = run("add", case, p, "--as", "电子数据")
+expect(rc != 0, "读不通的编码：拒，不把乱码当原文", out)
+p = os.path.join(d, "照片.jpg"); open(p, "wb").write(b"\xff\xd8\xff\xe0fakejpeg")
+rc, out = run("add", case, p, "--as", "书证")
+expect(rc != 0 and "识读稿" in out, "图片：说清要先读成文字稿", out)
+print(f"\n{len(fails)} 项未过" if fails else "\n全部通过"); sys.exit(1 if fails else 0)

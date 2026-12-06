@@ -1,0 +1,233 @@
+# -*- coding: utf-8 -*-
+"""E5 第 1 轮查出的引擎缺陷，逐条的测试（12-06）：
+1 律师对记载不一说「你看着办」→ 先不定；律师对材料类型说「你看着办」→ 模型建议、待律师确认，方案里请律师一并确认
+2 律师在同意处提修改 → 认出改哪一问就重记、方案重拟再问；认不出就说清各项怎么改
+3 有图没出成 → 同一编号核对不崩，已出的照核，没出成的写明不核
+4 同一份材料（按内容）不收两次"""
+import os, sys, json, subprocess, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+NLV = os.path.join(HERE, "..", "scripts", "nlv.py"); TD = os.path.join(HERE, "testdata"); fails = []
+
+
+def run(*a):
+    r = subprocess.run([sys.executable, NLV, *a], capture_output=True, text=True, encoding="utf-8")
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def st(c):
+    return json.load(open(os.path.join(c, ".nlv", "state.json"), encoding="utf-8"))
+
+
+def expect(cond, name, detail=""):
+    print(("  OK    " if cond else "  FAIL  ") + name + ("" if cond else f"  → {str(detail)[:300]}"))
+    if not cond:
+        fails.append(name)
+
+
+def sim(case, **env):
+    e = dict(os.environ, **env)
+    return subprocess.run([sys.executable, os.path.join(HERE, "sim_lending.py"), case], capture_output=True, text=True, encoding="utf-8", env=e)
+
+
+# 1a 记载不一「你看着办」→ 先不定，不替律师选
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_LEAVE_D="1")
+s = st(c)
+expect(all(d["of"] != "LF06" for d in s.get("decisions", [])), "记载不一说你看着办：不替律师选", s.get("decisions"))
+expect(s["said"]["D-LF06"][-1].get("读作", "").startswith("先不定"), "记下律师原话，并写明读作先不定", s["said"].get("D-LF06"))
+rc, out = run("next", c)
+expect("同意按这个方案出图吗" in out, "不再卡在这一问，走到方案", out[-300:])
+
+# 1b 材料类型「你看着办」
+c = tempfile.mkdtemp(); run("init", c); [run("said", c, q, t) for q, t in (("Q1", "法官"), ("Q2", "庭前"), ("Q3", "借款已交付"), ("P", "原告"))]; run("next", c)
+rc, out = run("add", c, os.path.join(TD, "借条.txt"), "--as", "你看着办")
+expect(rc != 0 and "--by 模型" in out and not st(c)["materials"], "材料类型你看着办：请模型提一个，带 --by 模型", out)
+rc, out = run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证", "--by", "模型")
+expect(rc == 0 and st(c)["materials"][0]["kind_by"] == "模型建议、待律师确认", "模型提的类型标明待律师确认", st(c)["materials"])
+rc, out = run("add", c, os.path.join(TD, "借条-复印件.txt"), "--as", "书证", "--by", "随便")
+expect(rc != 0, "--by 只收律师、模型", out)
+
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_MODEL_KIND="1")
+rc, out = run("next", c)
+expect("材料类型是模型建议的" in out and "L-01" in out, "方案里集中列出模型建议的材料类型，请律师确认", out[-500:])
+fp0 = st(c)
+rc, out = run("said", c, "OK", "L-01 改成陈述")
+s = st(c); m1 = s["materials"][0]
+expect(m1["kind"] == "statement" and m1["kind_by"] == "律师" and "approval" not in s, "律师在同意处改材料类型：照改、标律师，不算同意", m1)
+rc, out = run("said", c, "OK", "同意")
+s = st(c)
+expect(s.get("approval") and all(m["kind_by"] != "模型建议、待律师确认" for m in s["materials"]), "同意方案即确认其余模型建议的类型", [m["kind_by"] for m in s["materials"]])
+rc, out = run("next", c)
+expect(st(c)["stage"] == 4 and st(c).get("ledger"), "确认类型不改方案指纹，同意后直接出图", out[-300:])
+
+# 2 同意处提修改
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1")
+rc, out = run("said", c, "OK", "受众改成客户")
+s = st(c)
+expect(s["coords"]["受众"]["value"] == "客户" and "approval" not in s, "「受众改成客户」：重记受众，不算同意", s["coords"].get("受众"))
+expect(s["said"].get("改动") and s["said"]["改动"][-1]["q"] == "Q1", "改动留痕", s["said"].get("改动"))
+rc, out = run("next", c)
+expect("同意按这个方案出图吗" in out and "给客户看" in out, "方案按新受众重拟，再请律师同意", out[-400:])
+rc, out = run("said", c, "OK", "改成庭审时用")
+expect(st(c)["coords"]["时间"]["value"] == "庭审时", "「改成庭审时用」：重记时间", st(c)["coords"].get("时间"))
+rc, out = run("said", c, "OK", "重点改成第一笔交付")
+expect(st(c)["said"]["K"][-1]["text"] == "重点改成第一笔交付", "改重点：重记重点", st(c)["said"].get("K"))
+rc, out = run("said", c, "OK", "这里不太对，再看看")
+expect(rc != 0 and "Q1" in out and "D-编号" in out, "认不出改哪一项：不猜，说清各项怎么改", out)
+
+# 3 有图没出成：核对不崩
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1")
+run("said", c, "D-LF06", "以还款转账记录为准")     # 上简表后 V4 判据 X8 拦下（见 test_e4 第 4 项）
+run("said", c, "OK", "同意"); rc, out = run("next", c)
+s = st(c); led = {x["m"]: x for x in s.get("ledger", [])}
+expect(led.get("V4") and not led["V4"]["ok"], "前提：V4 没出成", s.get("ledger"))
+expect("没出成的不核：V4" in (s.get("crosscheck") or "") and "已出的图全部回到底稿编号" in s["crosscheck"], "已出的照核，没出成的写明不核", s.get("crosscheck"))
+
+# 4 同一份材料不收两次
+c = tempfile.mkdtemp(); run("init", c); [run("said", c, q, t) for q, t in (("Q1", "法官"), ("Q2", "庭前"), ("Q3", "借款已交付"), ("P", "原告"))]; run("next", c)
+run("add", c, os.path.join(TD, "借条.txt"), "--as", "书证")
+d2 = tempfile.mkdtemp(); p2 = os.path.join(d2, "另一个名字.txt"); open(p2, "w", encoding="utf-8").write(open(os.path.join(TD, "借条.txt"), encoding="utf-8").read() + "\n\n")
+rc, out = run("add", c, p2, "--as", "书证")
+expect(rc != 0 and "内容相同" in out and len(st(c)["materials"]) == 1, "换了文件名、内容相同：不收", out)
+rc, out = run("add", c, os.path.join(TD, "借条-复印件.txt"), os.path.join(TD, "借条-复印件.txt"), "--as", "书证")
+expect(rc != 0 and len(st(c)["materials"]) == 1, "一次加两份相同的：一份都不加", out)
+
+# 5（第 2 轮查出）文字稿没有页码：引擎按行号补定位，V4 不再因缺定位拒绝出表
+c = tempfile.mkdtemp(); sim(c)
+s = st(c); led = {x["m"]: x for x in s.get("ledger", [])}
+b = json.load(open(os.path.join(c, ".nlv", "base.json"), encoding="utf-8"))
+expect(all(r.get("loc") for e in b["elements"] for r in e.get("recs") or [] if isinstance(r.get("ln"), int)), "写了行号的记载都有定位", "")
+expect("A2" not in (led.get("V4") or {}).get("note", ""), "V4 不再报缺定位", led.get("V4"))
+# 6 fallback 用在三问以外：说清怎么办，不报堆栈
+c = tempfile.mkdtemp(); run("init", c)
+rc, out = run("fallback", c, "V1")
+expect(rc != 0 and "said" in out and "Traceback" not in out, "fallback 用错问题号：说清用 said 照记", out)
+
+# 7（第 2 轮被测模型指出）金额记载不一也问律师；同一句里的两个日期提示可能是期间起止
+c = tempfile.mkdtemp(); r = sim(c, STOP_BEFORE_OK="1")
+expect("D-LF09" in st(c)["said"] and "金额记载不一" in r.stdout, "金额记载不一（现金还款 2 万、3 万）也逐条问律师", r.stdout[-300:])
+sys.path.insert(0, os.path.join(HERE, "..", "scripts")); import nlv as N
+fake = {"mname": {"L-01": "借条"}, "elements": [{"id": "F01", "type": "事实", "text": "借期"}]}
+same = [(0, {"d": "L-01", "ln": 0, "q": "自2023年3月1日至2024年2月29日", "p": "day", "s": "2023-03-01"}), (1, {"d": "L-01", "ln": 0, "q": "自2023年3月1日至2024年2月29日", "p": "day", "s": "2024-02-29"})]
+expect("同一句" in N.conflict_text(fake, "F01", same), "两条记载引同一句：提示可能是期间起止", "")
+
+# 8 其余模块进流程（3-2）：给团队内部看、金额裁决过 → 方案多出本金去向图与案件看板，V1 列为落选的候选画法；出图后同一编号核对覆盖它们
+c = tempfile.mkdtemp(); r = sim(c, STOP_BEFORE_OK="1", SIM_TEAM="1")
+rc, out = run("next", c)
+expect("V6 本金去向图" in out and "V8 案件看板" in out and "落选的候选画法：V1" in out, "方案列出 V6、V8，V1 写成落选的候选画法及理由", out[-600:])
+run("said", c, "OK", "同意"); rc, out = run("next", c)
+s = st(c); led = {x["m"]: x for x in s.get("ledger", [])}
+expect(led.get("V6", {}).get("ok") and led.get("V8", {}).get("ok"), "V6、V8 由引擎出成并记账", s.get("ledger"))
+expect("回到底稿编号" in (s.get("crosscheck") or "") and "未通过" not in s["crosscheck"] and {"V6", "V8"} <= set(s.get("crosscheck_mods") or []),
+       "同一编号核对含 V6、V8 并通过", (s.get("crosscheck"), s.get("crosscheck_mods")))
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1"); rc, out = run("next", c)
+expect("V8" not in out, "给法官看的方案里没有案件看板（探索式不给对外受众）", out[-400:])
+
+# 8b 引擎自己拼底稿时，有行号没定位的记载一律补「第 N 行」（修错前置之外的第二道，管引擎内部合并的记载）
+fake = {"coords": {}, "materials": [], "elements": [{"id": "F01", "type": "事实", "recs": [{"d": "L-01", "ln": 4, "q": "x"}]}], "inferences": {}, "links": []}
+expect(N.base_of(fake)["elements"][0]["recs"][0].get("loc") == "第 5 行", "底稿里有行号没定位的记载，引擎补定位", N.base_of(fake)["elements"][0])
+
+# 9 重点只来自律师，且真的画到图上（第五十七条；R0：AI 自定深红）；风格由律师选、不选用默认并标明（第十条）
+c0 = tempfile.mkdtemp(); r_ = sim(c0, STOP_BEFORE_OK="1")
+expect("图用什么风格" in r_.stdout and "S" not in (st(c0).get("pending") or {}) and st(c0).get("style"), "出图前问风格", r_.stdout[-300:])
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_K="1、2、3")
+expect(st(c).get("k_pending", "").startswith("重点至多两处"), "律师说了三处重点：不收，再问", st(c).get("k_pending"))
+rc, out = run("said", c, "K", "R03")
+expect(st(c).get("focus") == ["R03"], "说编号：记成重点", st(c).get("focus"))
+rc, out = run("next", c)
+expect("重点：R03" in out and "风格：奇川风" in out, "方案写明重点与风格", out[-400:])
+s_ = st(c); expect(s_["style"]["source"].startswith("默认"), "律师说默认：风格标「默认（律师没选）」", s_.get("style"))
+run("said", c, "OK", "同意"); run("next", c)
+ch = json.load(open(os.path.join(c, ".nlv", "out", "v3-choice.json"), encoding="utf-8"))
+expect(ch["emphasis"]["edges"] and ch["label"] == "律师指定", "关系图的重点来自律师指定的那条关系", ch)
+svg = open(next(os.path.join(c, ".nlv", "out", "v3", f) for f in os.listdir(os.path.join(c, ".nlv", "out", "v3")) if f.endswith(".svg")), encoding="utf-8").read()
+expect('data-nlv-style="奇川风"' in svg, "关系图按所选风格出", "")
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_STYLE="用歸藏风")
+run("said", c, "OK", "同意"); run("next", c)
+svg = open(next(os.path.join(c, ".nlv", "out", "v3", f) for f in os.listdir(os.path.join(c, ".nlv", "out", "v3")) if f.endswith(".svg")), encoding="utf-8").read()
+expect('data-nlv-style="歸藏风"' in svg and st(c)["style"]["source"] == "律师原话", "律师选歸藏风：关系图按歸藏风出", "")
+m2 = json.load(open(os.path.join(c, ".nlv", "out", "v2-map.json"), encoding="utf-8"))
+expect(not any(e.get("emphasis") for e in m2["events"]), "律师没指定重点：时间轴一处不标", "")
+
+# 10 代理方（缪律师 12-06 定 A）：律师说名称或身份，进料后对到底稿主体；对不上就列主体再问；你看着办记未说明，不猜
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1")
+b_ = N.base_of(st(c))
+expect(st(c).get("client") == ["A01"] and b_["coordinate"]["client"] == ["A01"], "「代理原告张三」对到 A01，进底稿坐标", st(c).get("client"))
+c = tempfile.mkdtemp(); r_ = sim(c, STOP_BEFORE_OK="1", SIM_P="代理赵六")
+expect("client" not in st(c) and "对不上底稿里的哪一方" in r_.stdout, "名称对不上：列出主体再问，不猜", r_.stdout[-300:])
+rc, out = run("said", c, "P", "2"); run("next", c)
+expect(st(c).get("client") == ["A02"], "律师说序号：对到那一方", st(c).get("client"))
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_P="你看着办")
+expect(st(c).get("client") == [], "你看着办：代理方记未说明，不替律师定", st(c).get("client"))
+
+# 11（第 3 轮）出图被 V4 按事项名拦下：引擎让模型改事项名、改完重出图；只改概括类文字，留痕；改到第 3 次仍不过就交律师
+c = tempfile.mkdtemp(); sim(c)
+f_ = next(e["id"] for e in st(c)["elements"] if e.get("type") == "事实" and e["id"] in {x for x in json.load(open(os.path.join(c, ".nlv", "out", "ids.json"), encoding="utf-8")).get("V4", {})})
+rc, out = run("retitle", c, f_, "签署借条并约定违约责任"); rc, out = run("next", c)
+expect("事项名不合规" in out and f_ in out and "retitle" in out, "V4 按事项名拦下：让模型改事项名，说清哪件、为什么", out[-400:])
+rc, out = run("retitle", c, f_, "王五签署保证条款"); rc, out = run("next", c)
+s_ = st(c); led = {x["m"]: x for x in s_["ledger"]}
+expect(led["V4"]["ok"] and len(s_["retitles"]) == 2 and s_["retitles"][-1]["after"] == "王五签署保证条款", "改好后重出图，V4 出成，改动留痕", led["V4"])
+rc, out = run("retitle", c, "F99", "x")
+expect(rc != 0, "不存在的事实不改", out)
+rc, out = run("retitle", c, f_, "这是一个超过二十四个字的非常非常非常长的事项名称写法啊")
+expect(rc != 0, "事项名过长不收", out)
+
+# 12（第 3 轮）同一笔被拆成两件「借款交付」、金额不同：方案里请律师留意（引擎看不见记载不一时的兜底）
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1")
+s_ = N.load(c)            # 测试用引擎自己的读写（带封签），模拟「模型把同一笔抽成了两件事」
+g = next(e for e in s_["elements"] if e.get("role") == "借款交付"); g2 = json.loads(json.dumps(g)); g2["id"] = "LF98"
+g["recs"] = [dict(r, amt=50) for r in g["recs"]]; g2["recs"] = [dict(g2["recs"][0], amt=48)]; s_["elements"].append(g2)
+N.save(c, s_)
+rc, out = run("next", c)
+expect("请您留意" in out and "LF98" in out and "同一笔" in out, "两件借款交付金额不同：方案里请律师看是不是同一笔", out[-500:])
+
+# 13（第 4 轮）同一件事日期、金额都不一（借条 3 月 1 日 50 万，回单 3 月 3 日 48 万）：两样一并问，不让日期挡住金额
+both = {"mname": {"L-01": "借条", "L-02": "银行转账回单"}, "elements": [{"id": "F01", "type": "事实", "text": "出借", "recs": [
+    {"d": "L-01", "ln": 0, "q": "今借到", "p": "day", "s": "2023-03-01", "amt": 500000},
+    {"d": "L-02", "ln": 1, "q": "金额 480,000", "p": "day", "s": "2023-03-03", "amt": 480000},
+    {"d": "L-02", "ln": 2, "q": "附言", "amt": 480000}]}]}
+cf = dict(N.conflicts(both)); t_ = N.conflict_text(both, "F01", cf["F01"]) if "F01" in cf else ""
+expect("日期和金额记载不一" in t_ and "500000" in t_ and "480000" in t_ and "2023-03-03" in t_ and "时间轴和算数的图" in t_,
+       "日期与金额都不一：一并列出，各条的日期与金额都给律师看", t_)
+expect(len(cf.get("F01") or []) == 3 and "未写日期" in t_, "只记了金额的那条也列进来，日期写「未写日期」", t_)
+only_d = {"mname": both["mname"], "elements": [{"id": "F01", "type": "事实", "text": "出借", "recs": [dict(r, amt=500000) for r in both["elements"][0]["recs"][:2]]}]}
+t2 = N.conflict_text(only_d, "F01", dict(N.conflicts(only_d))["F01"])
+expect("的日期记载不一" in t2 and "金额" not in t2.split("以哪一条")[0], "只有日期不一：照旧只问日期", t2)
+
+# 14（第 6 轮）一件事的记载超过 8 条：不崩，序号接着编；律师说「⑨」「第 10 条」都认得
+many = {"mname": {f"L-{k:02d}": f"材料{k}" for k in range(1, 23)}, "elements": [{"id": "F01", "type": "事实", "text": "出借", "recs": [
+    {"d": f"L-{k:02d}", "ln": 0, "q": "x", "p": "day", "s": f"2023-03-{k:02d}", "amt": 1000 * k} for k in range(1, 23)]}]}
+try:
+    t_ = N.conflict_text(many, "F01", dict(N.conflicts(many))["F01"])
+except Exception as e_:
+    t_ = f"崩了：{type(e_).__name__}"
+expect("⑨ 材料9" in t_ and "⑳ 材料20" in t_ and "（22） 材料22" in t_, "记载超过 8 条：不崩，二十条后用（21）这样的序号", t_[:200])
+
+# 15（功能 1-11）律师的决定与质检结论进底稿：走完全程后，底稿 base.json 里有每一问的律师原话、同意方案、出图台账与同一编号核对，核对器认它
+c = tempfile.mkdtemp(); sim(c)
+bp = os.path.join(c, ".nlv", "base.json")
+b_ = json.load(open(bp, encoding="utf-8")) if os.path.isfile(bp) else {}
+kinds = {x["kind"] for x in b_.get("changes") or []}
+qs = {x.get("q") for x in b_.get("changes") or [] if x["kind"] == "律师答"}
+expect({"律师答", "同意方案"} <= kinds and {"Q1", "Q2", "Q3", "P", "K", "S", "OK"} <= qs, "底稿 changes 记下每一问的律师原话与同意方案", sorted(qs))
+expect(any(x["kind"] == "出图" for x in b_.get("qc") or []) and any(x["kind"] == "同一编号核对" for x in b_.get("qc") or []),
+       "底稿 qc 记下出图台账与同一编号核对", b_.get("qc"))
+import core as C_
+expect(not C_.check(b_)[0], "带留痕与质检的底稿过核对器", C_.check(b_)[0][:2])
+
+# 16（功能 3-9）律师点名也出落选的画法：「关系图也出 V1」→ 方案加上 V1、重请同意；同意后 V1 出成，同一编号核对覆盖它
+c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1")
+rc, out = run("next", c)
+expect("也出 V1" in out, "方案里列出落选画法 V1 及怎么点名", out[-400:])
+rc, out = run("said", c, "OK", "关系图也出 V1")
+s_ = st(c)
+expect("V1" in (s_.get("extra") or []) and "approval" not in s_, "点名也出：记下，不当作同意", s_.get("extra"))
+rc, out = run("next", c)
+expect("Graphviz" in out and "律师点名也出" in out and "同意按这个方案出图吗" in out, "重拟的方案把 V1 列进要出的图，再请律师同意", out[-500:])
+run("said", c, "OK", "同意"); rc, out = run("next", c)
+led = {x["m"]: x for x in st(c).get("ledger") or []}
+expect(led.get("V1", {}).get("ok") and "V1" in (st(c).get("crosscheck_mods") or []) and st(c).get("crosscheck", "").startswith("全部回到"),
+       "同意后 V1 出成，同一编号核对覆盖它", (led.get("V1"), st(c).get("crosscheck_mods"), st(c).get("crosscheck")))
+
+print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
+sys.exit(1 if fails else 0)
