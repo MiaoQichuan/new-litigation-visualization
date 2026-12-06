@@ -12,6 +12,7 @@ fails+= run("摄入分派与完备性对账", [sys.executable, "tests/ingest_che
 fails+= run("下游 skill 叫法一致", [sys.executable, "tests/naming_checks.py"])
 fails+= run("改坏验证", [sys.executable, "tests/break_tests.py"])   # 项数由脚本自己报，别写死
 fails+= run("删字改义须确认（B5，与时间轴大师共用判据）", [sys.executable, "tests/delete_checks.py"])
+fails+= run("蕴含核对（与时间轴大师共用规矩）", [sys.executable, "tests/entail_checks.py"])
 fails+= run("样例底稿校验", [sys.executable, "scripts/check_facts.py", "tests/casefile.json"])
 fails+= run("样例 · 文字型", [sys.executable, "scripts/check_facts.py", "examples/case-text-layer.json"])
 fails+= run("样例 · 扫描件（含 B3 子序列核验）", [sys.executable, "scripts/check_facts.py",

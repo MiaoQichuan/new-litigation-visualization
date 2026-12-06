@@ -90,7 +90,7 @@ def parse_formats(ans):
     return out or DEFAULT_FORMATS
 
 
-def main(casefile, sources=None, outdir="out", formats=None):
+def main(casefile, sources=None, outdir="out", formats=None, entail=None):
     os.makedirs(outdir, exist_ok=True)
     cf = json.load(open(casefile, encoding="utf-8-sig"))
     want = set(parse_formats(formats) if isinstance(formats, str) or formats is None
@@ -118,7 +118,12 @@ def main(casefile, sources=None, outdir="out", formats=None):
     from check_facts import check
     src = json.load(open(sources, encoding="utf-8-sig")) if sources else None
     if not src: print("    未提供源文本，B3 子序列核验跳过（扫描件须先出转写稿）")
-    r = check(cf, src)
+    ent = json.load(open(entail, encoding="utf-8-sig")) if entail else None
+    r = check(cf, src, ent)
+    if r.entail_tasks:               # 蕴含核对待做：清单写进产出目录，模型判完加 --entail 重跑
+        os.makedirs(outdir, exist_ok=True)
+        json.dump(r.entail_tasks, open(os.path.join(outdir, "蕴含核对清单.json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=1)
     if r.dump(): return 1
 
     step(4, "渲染（Word 交付版与 Excel 母表）")
@@ -190,5 +195,8 @@ if __name__ == "__main__":
         except Exception:
             pass
     a = sys.argv[1:]
+    ent = None
+    if "--entail" in a:                    # 蕴含核对的判断（模型写的 entail.json）
+        k = a.index("--entail"); ent = a[k + 1]; del a[k:k + 2]
     sys.exit(main(a[0], a[1] if len(a) > 1 else None, a[2] if len(a) > 2 else "out",
-                  a[3] if len(a) > 3 else None))
+                  a[3] if len(a) > 3 else None, entail=ent))

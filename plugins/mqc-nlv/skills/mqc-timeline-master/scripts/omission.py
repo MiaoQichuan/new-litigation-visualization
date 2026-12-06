@@ -400,3 +400,78 @@ if __name__ == "__main__":
     _m = json.load(open(sys.argv[1], encoding="utf-8-sig"))
     for _ln in summary_lines(review_map(_m)):
         print(_ln)
+
+
+# ---- 蕴含核对（2026-12-06，功能 3-4）：删后的话能不能由原句推出 ---------------------------
+# 句子压缩研究的标准是「删后的句子必须能由原句推出」（蕴含），不要求同义。子序列检查只保证图上的字都在原句里，
+# 上面的词表只认得出已知的几类删法（限制性表述、否定与范围、归属、并列、数字）；词表之外的删法改了意思，
+# 它拦不住。中文的蕴含判断没有现成可靠的规则，交给模型判。规矩：
+#   · 只核「删过字、又没被词表拦下」的事项：词表拦下的已经要律师确认，不再多问一遍；
+#   · 模型的判断只能**加**确认，不能免确认：判「推不出」「拿不准」的，和词表拦下的一样交律师确认；
+#     判「能推出」的不算验证，只是没有再加一道确认；
+#   · 没判的、写法不对的，一律当「拿不准」——宁可多确认一次。
+ENTAIL_VERDICTS = ("能推出", "推不出", "拿不准")
+
+ENTAIL_RULE = """蕴含核对：逐条判断「图上」这句话能不能由「原句」推出。
+  判法：假定原句说的都是真的，图上这句话是不是也一定是真的，而且不会让人读出原句没有的意思。
+  · 能推出：只是把原句说短了，意思没变、范围没变、也没多出东西。
+  · 推不出：删字后意思变了。常见的有：条件或时间限定删了，变成无条件的事实；一方的说法、请求、
+    约定变成了已经发生的事实；范围变大或变小（部分→全部、某一项→全部）；两件事并成一件，或者主体、对象换了；
+    肯定否定反了；数量、比例、先后变了。
+  · 拿不准：两种读法都说得通，或者要看上下文才知道。
+  只判这一点。不评判摘要写得好不好、全不全（删去的原文另有披露）。
+  写成 JSON 数组，每条一项，不漏不重：
+    [{"id": "3", "判断": "推不出", "理由": "原句是约定在验收合格后付款，图上读成已经付款"}]
+  「判断」只写 能推出 / 推不出 / 拿不准 之一；推不出、拿不准的，「理由」写一句。"""
+
+
+def entail_tasks(recs):
+    """要做蕴含核对的事项：原句里删过字（对得上原句）、词表没拦下的。"""
+    return [{"id": r["id"], "原句": r["source"], "图上": r["shown"], "删去": list(r["omitted"])}
+            for r in recs if r["aligned"] and r["omitted"] and not r["hits"]]
+
+
+def entail_ingest(tasks, answers):
+    """收模型的判断。返回 (结果, 问题)：
+       结果 = {id: {"判断", "理由"}}，每个任务都有一项（没判、写法不对的记「拿不准」）；
+       问题 = 写法上的毛病，照实报给使用者，不吞掉。"""
+    probs, got = [], {}
+    if isinstance(answers, dict):
+        answers = answers.get("results") or answers.get("结果") or [answers]
+    if not isinstance(answers, list):
+        probs.append("判断要写成 JSON 数组")
+        answers = []
+    want = {str(t["id"]) for t in tasks}
+    for a in answers:
+        if not isinstance(a, dict):
+            probs.append(f"有一项不是对象：{str(a)[:30]}")
+            continue
+        i = str(a.get("id", "")).strip()
+        v = str(a.get("判断") or a.get("verdict") or "").strip()
+        why = str(a.get("理由") or a.get("why") or "").strip()
+        if i not in want:
+            probs.append(f"事项 {i or '（没写编号）'} 不在要核对的清单里，没有采用")
+            continue
+        if i in got:
+            probs.append(f"事项 {i} 判了不止一次，按「拿不准」记")
+            got[i] = {"判断": "拿不准", "理由": "判了不止一次，前后不一"}
+            continue
+        if v not in ENTAIL_VERDICTS:
+            probs.append(f"事项 {i} 的判断写成了「{v}」，只认 能推出 / 推不出 / 拿不准，按「拿不准」记")
+            v, why = "拿不准", why or f"判断写成了「{v}」"
+        if v != "能推出" and not why:
+            why = "没写理由"
+        got[i] = {"判断": v, "理由": why}
+    for t in tasks:
+        i = str(t["id"])
+        if i not in got:
+            probs.append(f"事项 {i} 没有判断，按「拿不准」记")
+            got[i] = {"判断": "拿不准", "理由": "没有判断"}
+    return got, probs
+
+
+def entail_need(results):
+    """要交律师确认的：判「推不出」「拿不准」的事项编号，按编号排。"""
+    def _k(x):
+        return (0, int(x)) if str(x).isdigit() else (1, str(x))
+    return sorted((i for i, r in results.items() if r["判断"] != "能推出"), key=_k)
