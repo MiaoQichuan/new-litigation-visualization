@@ -148,7 +148,7 @@ def check(b, v8dir=DEFAULT_V8):
                 add(errs, f"elements[{k}].by[{j}]", "引用", f"说话人 {w} 不是已有的主体", "写主体编号，或「法院」")
     for j, w in enumerate((b.get("coordinate") or {}).get("client") or []):
         if T.get(w) != "主体":
-            add(errs, f"coordinate.client[{j}]", "引用", f"代理方 {w} 不是已有的主体", "写律师所代理那一方的主体编号")
+            add(errs, f"coordinate.client[{j}]", "引用", f"代理方 {w} 不是已有的主体", "写上律师代理的那一方的主体编号")
     for j, d in enumerate(b.get("decisions") or []):
         if d["of"] not in T: add(errs, f"decisions[{j}].of", "引用", f"裁决指向不存在的元素 {d['of']}", "改成要裁决的事实编号")
         elif d["pick"] >= len(E[ids[d["of"]]].get("recs") or []):

@@ -115,7 +115,7 @@ def _(b): b["elements"].append({"id": "N01", "type": "规范", "text": "x", "cit
 @bad("法条没写版本", "出处", "elements[")
 def _(b): b["elements"].append({"id": "N01", "type": "规范", "text": "x", "cite": {"law": "中华人民共和国民法典", "article": "第六百九十二条"}})
 @bad("判例没写法院", "出处", "elements[")
-def _(b): b["elements"].append({"id": "N01", "type": "规范", "text": "x", "cite": {"caseNo": "（2024）某0101民初1号"}})
+def _(b): b["elements"].append({"id": "N01", "type": "规范", "text": "x", "cite": {"caseNo": "（2024）甲0101刑初1号"}})
 
 # 12-06 多案试转第 2 批补的字段
 @bad("转述指向不存在的材料", "引用", f"elements[{ix['LF01']}].recs[0].via")
