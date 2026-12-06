@@ -375,6 +375,25 @@ def get_layout(nodes, edges, out, relayout, shape="auto"):
             return c
     E = [(e["from"], e["to"]) for e in edges]
     t = time.time()
+    # 改一处只动一处（3-8）：有上一次的布局、这次只是加减了主体或关系，就沿用旧位置，只给新的找格、重走线；
+    # 判据不过才整图重排。--relayout 强制整图重排。第一次出图（没有缓存）不受影响。
+    if not relayout and os.path.exists(cache) and shape == "auto":
+        from lookup import run_keep
+        prev = json.load(open(cache, encoding="utf-8-sig"))
+        solver_nodes = [dict(id=n["id"], name=n["name"], group=n["kind"]) for n in nodes]
+        r = run_keep(solver_nodes, E, prev, render=mini, force_tall=need_tall)
+        if r is not None:
+            sc, grid, a, pos, rects, pp, sk, d = r
+            kept = [k for k in rects if k in (prev.get("rects") or {}) and list(rects[k]) == list(prev["rects"][k])]
+            c = dict(key=key, grid=list(grid), score=list(sc), rects={k: list(v) for k, v in rects.items()},
+                     skel=[[list(p) for p in path] for path in sk], node=list(d["node"]),
+                     tall=bool(d["tall"]), src=d.get("src"), guard=d.get("guard"),
+                     seconds=round(time.time() - t, 1), kept=len(kept), edges=[list(e) for e in E])
+            json.dump(c, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
+            print(f"  布局：沿用上次布局，{len(kept)} 个主体位置不动，只给新增的找格、重走线；交叉 {sc[0]} 拐弯 {sc[1]}"
+                  "（要整图重排加 --relayout）")
+            return c
+        print("  布局：沿用上次布局判据不过，改为整图重排")
     print(f"  布局：{len(nodes)} 个主体 {len(E)} 条关系，开始求解……", flush=True)
     # 求解器要的是带 group 的主体：主体与客体分成两组，同组的自然靠在一起
     solver_nodes = [dict(id=n["id"], name=n["name"], group=n["kind"]) for n in nodes]
@@ -386,7 +405,7 @@ def get_layout(nodes, edges, out, relayout, shape="auto"):
     c = dict(key=key, grid=list(grid), score=list(sc), rects={k: list(v) for k, v in rects.items()},
              skel=[[list(p) for p in path] for path in sk], node=list(d["node"]),
              tall=bool(d["tall"]), src=d.get("src"), guard=d.get("guard"),
-             seconds=round(time.time() - t, 1))
+             seconds=round(time.time() - t, 1), edges=[list(e) for e in E])
     json.dump(c, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
     print(f"  布局：完成，{c['seconds']}s，网格 {grid[0]}x{grid[1]}，交叉 {sc[0]} 拐弯 {sc[1]}")
     return c
