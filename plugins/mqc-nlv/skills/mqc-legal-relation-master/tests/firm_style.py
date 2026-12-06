@@ -40,12 +40,12 @@ ok(col(a) - {"#991B1B", "#E8D5D5"} == col(b) - {"#1E4E8C", firm.sub_tint("#1E4E8
 strip = lambda s: re.sub(r"<svg[^>]*>", "", s, count=1)
 ok(strip(firm.normalize(b)) == strip(a), "主色换回去，与奇川风的图逐字相同（版式、线、字都没动）")
 ok("判据：全部通过" in r1.stdout and "律所风格「虚构律所风」" in r1.stdout, "判据全过，交付说明写明律所风格", r1.stdout[-400:])
-px = subprocess.run(["unzip", "-p", os.path.join(o1, "demo-qichuan-firm.pptx"), "ppt/slides/slide1.xml"], capture_output=True, text=True).stdout \
-    if shutil.which("unzip") else ""
-if px:
-    ok("1E4E8C" in px and "991B1B" not in px, "PPTX 跟着换")
-    th = subprocess.run(["unzip", "-p", os.path.join(o1, "demo-qichuan-firm.pptx"), "ppt/theme/*.xml"], capture_output=True, text=True).stdout
-    ok("991B1B" not in th.upper(), "PPTX 主题色里的深红也换掉", th[:120])
+import zipfile
+_z = zipfile.ZipFile(os.path.join(o1, "demo-qichuan-firm.pptx"))
+px = "".join(_z.read(n).decode("utf-8", "ignore") for n in _z.namelist() if n.startswith("ppt/slides/") and n.endswith(".xml"))
+th = "".join(_z.read(n).decode("utf-8", "ignore") for n in _z.namelist() if n.startswith("ppt/theme/") and n.endswith(".xml"))
+ok("1E4E8C" in px and "991B1B" not in px.upper(), "PPTX 跟着换")
+ok(th and "991B1B" not in th.upper(), "PPTX 主题色里的深红也换掉", th[:120])
 dx = open(os.path.join(o1, "demo-qichuan-firm.drawio"), encoding="utf-8").read()
 ok("1E4E8C" in dx and "991B1B" not in dx.upper(), "draw.io 跟着换")
 fp = json.load(open(os.path.join(o1, "demo-qichuan-firm-fingerprint.json"), encoding="utf-8"))
