@@ -155,6 +155,10 @@ jobs:
       - name: Run regression · mqc-legal-relation-master (obvious faults)
         run: python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/obvious_faults.py
 
+      # 改一处只动一处（2026-12-06）：加主体其余不挪、原有走线不变、--relayout 整图重排。
+      - name: Run regression · mqc-legal-relation-master (keep layout)
+        run: python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/keep_layout.py
+
       - name: Run regression · mqc-chronicle-master
         run: python plugins/mqc-nlv/skills/mqc-chronicle-master/tests/run_checks.py
 

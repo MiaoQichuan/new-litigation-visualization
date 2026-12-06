@@ -374,3 +374,97 @@ def run(nodes, edges, verbose=False, svg_path=None, render=None, force_tall=Fals
         if "guard" in d:
             print(f"  判据：{'通过' if d['guard']['ok'] else '未过'}　{d['guard']['msg']}")
     return best + (d,)
+
+
+def run_keep(nodes, edges, prev, render=None, force_tall=False):
+    """改一处只动一处（功能 3-8）：沿用上一次的布局，已有主体不挪位，只给新主体找格、重走线。
+
+    prev 是上一次的 layout.json（rects 存的是像素位置，按格宽格高还原成网格坐标）。
+    - 主体没变、只改了关系：位置全不动，只重算走线；
+    - 加了主体：已有的不动，新主体逐个试网格里的空格（不够就加一行），取交叉、拐弯最少的；
+    - 删了主体：其余不动，空出的格留着。
+    判据不过（穿主体、贴边、压字……）就返回 None，由调用方整图重排——宁可动，也不交判据不过的图。
+    """
+    d = plan(nodes, edges)
+    if not d["ok"]:
+        return None
+    if force_tall and not d["tall"]:
+        d["tall"] = True
+        d["node"], d["row"] = [140, 78], 260
+    if bool(prev.get("tall")) != bool(d["tall"]) or list(prev.get("node") or []) != list(d["node"]):
+        return None                                   # 模块尺寸变了，格子对不上，只能重排
+    root = _os.path.join(_HERE, "tall") if d["tall"] else _HERE
+    sys.path.insert(0, root)
+    import importlib, layout_heuristic, optimize
+    importlib.reload(optimize)
+    NH, ROW, COL = d["node"][1], d["row"], d["col"]
+    ids = [x["id"] if isinstance(x, dict) else x for x in nodes]
+    old = {k: (round(v[1] / ROW), round(v[0] / COL)) for k, v in (prev.get("rects") or {}).items() if k in ids}
+    if not old:
+        return None
+    rows = max([r for r, c in old.values()] + [prev["grid"][0] - 1]) + 1
+    cols = max([c for r, c in old.values()] + [prev["grid"][1] - 1]) + 1
+    a = dict(old)
+
+    def geo(a):
+        pos = {k: (v[1] * COL + 70, v[0] * ROW + NH / 2) for k, v in a.items()}
+        rects = {k: (v[1] * COL, v[0] * ROW, d["node"][0], NH) for k, v in a.items()}
+        return pos, rects
+
+    for nid in [i for i in ids if i not in a]:
+        best = None
+        for extra_row in (0, 1):
+            R = rows + extra_row
+            free = [(r, c) for r in range(R) for c in range(cols) if (r, c) not in a.values()]
+            for cell in free:
+                t = dict(a); t[nid] = cell
+                sub = [e for e in edges if e[0] in t and e[1] in t]
+                pos, rects = geo(t)
+                try:
+                    _, _, sc = optimize.refine(pos, rects, sub, rounds=d["coarse"])
+                except Exception:
+                    continue
+                if best is None or sc < best[0]:
+                    best = (sc, cell, extra_row)
+            if best is not None:
+                break
+        if best is None:
+            return None
+        a[nid] = best[1]; rows += best[2]
+    pos, rects = geo(a)
+    try:
+        pp, sk, sc = optimize.refine(pos, rects, edges, rounds=d["fine"])
+    except Exception:
+        return None
+    # 原有的关系，两端主体都没挪，就沿用上次的走线（「只动一处」也管线：
+    # 实测加一个主体后全部重走，原来一段台阶线绕成了大回环）。沿用后判据不过，再退回全部重走。
+    old_e = [tuple(x) for x in prev.get("edges") or []]
+    old_sk = prev.get("skel") or []
+    reuse = None
+    if old_e and len(old_e) == len(old_sk):
+        om = {}
+        for (f_, t_), path in zip(old_e, old_sk):
+            om.setdefault((f_, t_), []).append(path)
+        sk2 = []
+        for (f_, t_), path in zip(edges, sk):
+            q = om.get((f_, t_))
+            sk2.append([tuple(p_) for p_ in q.pop(0)] if q else path)
+        reuse = sk2
+    used_r = sorted({v[0] for v in a.values()}); used_c = sorted({v[1] for v in a.values()})
+    grid = (max(used_r) + 1, max(used_c) + 1)
+    d["src"] = "沿用上次布局"
+    if render is not None:
+        from guard_lib import report
+        for cand in ([reuse] if reuse is not None else []) + [sk]:
+            try:
+                ok, msg = report(render(a, pos, rects, cand, d))
+            except Exception as e:
+                ok, msg = False, f"判据未能运行：{type(e).__name__}"
+            if ok:
+                if cand is reuse:
+                    sk = reuse; d["kept_routes"] = True
+                    sc = optimize.score(sk)
+                d["guard"] = dict(ok=True, msg=msg, grid=list(grid), kept=True)
+                return (sc, grid, a, pos, rects, pp, sk, d)
+        return None
+    return (sc, grid, a, pos, rects, pp, sk, d)

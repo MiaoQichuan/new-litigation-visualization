@@ -87,7 +87,9 @@ metadata:
 
 布局是唯一耗时的环节，结果缓存在输出目录的 layout.json。主体与关系不变时，
 改标题、改备注、换风格、导出失败后重来，都直接复用、不再重跑布局。
-只有改了主体或关系才会重新布局。
+改了主体或关系，同一个输出目录里再出图时**改一处只动一处**：已有主体不挪位，
+原有关系的走线不重画，只给新加的主体找空格、给新加的关系走线；沿用的结果判据照样逐条验，
+不过就自动改为整图重排、并照实说明。要整图重排，加 `--relayout`。
 
 references 目录里除 relations-guide.md 之外都是研发记录，出图时不需要读。
 
@@ -252,6 +254,7 @@ python tests/export_checks.py      导出物判据、改坏验证、交互边界
 python tests/make_checks.py        一条命令出图、缓存、拒绝错误输入、长名称、第〇轮
 python tests/layout_regression.py  17 个 6 到 9 主体的案例，与改动前的原版逐例比，不许有一例更差
 python tests/obvious_faults.py     一批虚构案例逐张重出、与账比：明显毛病（判据 G14–G22）修好的不许回来，坏图必须被拦
+python tests/keep_layout.py        改一处只动一处：加主体其余不挪、原有走线不变、只改文字复用、--relayout 整图重排
 ```
 
 踩过的坑：本 skill 的 SVG 拐角是圆弧（A 命令）、虚线属性用单引号，
