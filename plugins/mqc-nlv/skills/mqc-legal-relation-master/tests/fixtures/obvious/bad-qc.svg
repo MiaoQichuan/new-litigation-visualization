@@ -1,0 +1,79 @@
+<svg data-nlv-style="奇川风" xmlns="http://www.w3.org/2000/svg" width="1145" height="928" viewBox="0 0 1145 928" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei','Noto Sans SC','Helvetica Neue',Arial,sans-serif">
+<rect width="1145" height="928" fill="#FFFFFF"/>
+<defs><marker id="a" markerWidth="12" markerHeight="8.4" refX="0" refY="4.2" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 12 4.2 L 0 8.4 Z" fill="#4B5563"/></marker><marker id="ar" markerWidth="12" markerHeight="8.4" refX="0" refY="4.2" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 12 4.2 L 0 8.4 Z" fill="#991B1B"/></marker></defs>
+<text x="572" y="58" font-family="'Noto Serif CJK SC','方正小标宋简体','FZXiaoBiaoSong-B05S','思源宋体','Source Han Serif SC','华文中宋','STZhongsong',serif" font-size="30" font-weight="700" stroke="#1F2933" stroke-width="0.3" fill="#1F2933" text-anchor="middle">江州宏远建材有限公司诉江州建工集团有限公司等买卖合同纠纷 · 法律关系图</text>
+<text x="572" y="86" font-size="13" fill="#6B7280" text-anchor="middle">浅灰为当事人，更淡的为合同与工程　深红实底为全图重点，至多两处（虚构案例）</text>
+<g data-role="node" data-ref="HY">
+<rect data-kind="node" x="830" y="170" width="140" height="78" rx="12" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1"/>
+<text x="900" y="200" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">江州宏远建材有限</text>
+<text x="900" y="216" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">公司</text>
+<text x="900" y="230" font-size="11" fill="#6B7280" text-anchor="middle">原告</text>
+</g>
+<g data-role="node" data-ref="JG">
+<rect data-kind="node" x="830" y="430" width="140" height="78" rx="12" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1"/>
+<text x="900" y="460" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">江州建工集团有限</text>
+<text x="900" y="476" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">公司</text>
+<text x="900" y="490" font-size="11" fill="#6B7280" text-anchor="middle">被告一</text>
+</g>
+<g data-role="node" data-ref="HANG">
+<rect data-kind="node" x="830" y="690" width="140" height="78" rx="12" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1"/>
+<text x="900" y="728" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">杭某</text>
+<text x="900" y="742" font-size="11" fill="#6B7280" text-anchor="middle">被告二</text>
+</g>
+<g data-role="node" data-ref="HX">
+<rect data-kind="node" x="150" y="170" width="140" height="78" rx="12" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1"/>
+<text x="220" y="200" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">江州恒信融资担保有</text>
+<text x="220" y="216" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">限公司</text>
+<text x="220" y="230" font-size="11" fill="#6B7280" text-anchor="middle">被告三</text>
+</g>
+<g data-role="node" data-ref="CITY">
+<rect data-kind="node" x="490" y="170" width="140" height="78" rx="12" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1"/>
+<text x="560" y="200" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">江州市城投置业有限</text>
+<text x="560" y="216" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">公司</text>
+<text x="560" y="230" font-size="11" fill="#6B7280" text-anchor="middle">第三人</text>
+</g>
+<g data-role="node" data-ref="ZB">
+<rect data-kind="node" x="490" y="430" width="140" height="78" rx="12" fill="#FAFAFA" stroke="#D6DAE0" stroke-width="1"/>
+<text x="560" y="460" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">《滨江花园一期工程</text>
+<text x="560" y="476" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">施工总承包合同》</text>
+<text x="560" y="490" font-size="11" fill="#6B7280" text-anchor="middle">2023年3月10日</text>
+</g>
+<g data-role="node" data-ref="NB">
+<rect data-kind="node" x="490" y="690" width="140" height="78" rx="12" fill="#FAFAFA" stroke="#D6DAE0" stroke-width="1"/>
+<text x="560" y="728" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">《内部承包协议》</text>
+<text x="560" y="742" font-size="11" fill="#6B7280" text-anchor="middle">2023年4月1日</text>
+</g>
+<g data-role="node" data-ref="GC">
+<rect data-kind="node" x="150" y="430" width="140" height="78" rx="12" fill="#FAFAFA" stroke="#D6DAE0" stroke-width="1"/>
+<text x="220" y="468" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">《钢材买卖合同》</text>
+<text x="220" y="482" font-size="11" fill="#6B7280" text-anchor="middle">2023年5月8日</text>
+</g>
+<g data-role="node" data-ref="PROJ">
+<rect data-kind="node" x="150" y="690" width="140" height="78" rx="12" fill="#FAFAFA" stroke="#D6DAE0" stroke-width="1"/>
+<text x="220" y="735" font-size="14" fill="#1F2933" text-anchor="middle" font-weight="700">滨江花园一期工程</text>
+</g>
+<path data-kind="edge" data-ref="HANG→GC" d="M 900.00,768.00 L 900.00,844.88 A 3.12 3.12 0 0 1 896.88,848.00 L 363.12,848.00 A 3.12 3.12 0 0 1 360.00,844.88 L 360.00,472.12 A 3.12 3.12 0 0 0 356.88,469.00 L 302.00,469.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="HY→GC" d="M 900.00,170.00 L 900.00,93.12 A 3.12 3.12 0 0 0 896.88,90.00 L 73.12,90.00 A 3.12 3.12 0 0 0 70.00,93.12 L 70.00,465.88 A 3.12 3.12 0 0 0 73.12,469.00 L 138.00,469.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="HX→GC" d="M 220.00,248.00 L 220.00,418.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="HY→JG" d="M 900.00,248.00 L 900.00,418.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="JG→HANG" d="M 900.00,508.00 L 900.00,678.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="JG→NB" d="M 970.00,469.00 L 992.00,469.00 A 3.12 3.12 0 0 1 995.12,472.12 L 995.12,612.88 A 3.12 3.12 0 0 1 992.00,616.00 L 563.12,616.00 A 3.12 3.12 0 0 0 560.00,619.12 L 560.00,678.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="HANG→NB" d="M 830.00,729.00 L 642.00,729.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="NB→PROJ" d="M 490.00,729.00 L 302.00,729.00" fill="none" stroke="#4B5563" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="CITY→ZB" d="M 560.00,248.00 L 560.00,418.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="JG→ZB" d="M 830.00,469.00 L 642.00,469.00" fill="none" stroke="#4B5563" stroke-width="1.3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="ZB→PROJ" d="M 560.00,508.00 L 560.00,578.88 A 3.12 3.12 0 0 1 556.88,582.00 L 73.12,582.00 A 3.12 3.12 0 0 0 70.00,585.12 L 70.00,725.88 A 3.12 3.12 0 0 0 73.12,729.00 L 138.00,729.00" fill="none" stroke="#4B5563" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a)"/>
+<path data-kind="edge" data-ref="GC→PROJ" d="M 220.00,508.00 L 220.00,678.00" fill="none" stroke="#4B5563" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a)"/>
+<text x="630" y="830" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="HANG→GC">以"江州建工集团有限公司滨江花园项目部"名义签订</text>
+<text x="485" y="72" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="HY→GC">卖方</text>
+<text x="238" y="342" font-size="12" fill="#6B7280" text-anchor="start" data-kind="label" data-ref="HX→GC">承担连带保证责任</text>
+<text x="918" y="342" font-size="12" fill="#6B7280" text-anchor="start" data-kind="label" data-ref="HY→JG">原告认为应由被告一承担付款责任</text>
+<text x="918" y="642" font-size="12" fill="#6B7280" text-anchor="start" data-kind="label" data-ref="JG→HANG">被告一从未授权杭某对外采购</text>
+<text x="778" y="598" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="JG→NB">签订</text>
+<text x="730" y="711" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="HANG→NB">签订</text>
+<text x="462" y="678" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="NB→PROJ">负责滨江花园一期工程的具体施工</text>
+<text x="578" y="342" font-size="12" fill="#6B7280" text-anchor="start" data-kind="label" data-ref="CITY→ZB">作为发包人</text>
+<text x="730" y="451" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="JG→ZB">签订</text>
+<text x="423" y="564" font-size="12" fill="#6B7280" text-anchor="middle" data-kind="label" data-ref="ZB→PROJ">发包给被告一施工</text>
+<text x="238" y="602" font-size="12" fill="#6B7280" text-anchor="start" data-kind="label" data-ref="GC→PROJ">用于滨江花园一期工程</text>
+</svg>
