@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """失真题库（跨模块）：体检（2026-12-04）查出的失真，修好以后每次都重跑，回退就报错。
-  一、数字不拆行：各模块的换行函数，3 段带金额、日期的文字 × 112–396px 共 72 种宽度，一个数被拆到两行的次数必须为 0；
+  一、数字不拆行：各模块的换行函数（V1—V7；V8 看板交浏览器排版，不在此列），3 段带金额、日期的文字 × 112–396px 共 72 种宽度，一个数被拆到两行的次数必须为 0；
   二、删字改义须确认：时间轴大师的未上图披露，对「删一两个字、意思就变」的 10 例，必须全部列为交付前须确认。
 用法：python tests/distortion_checks.py"""
 import importlib.util, os, re, sys
@@ -40,6 +40,10 @@ v4 = load("mqc-chronicle-master", "build_brief"); sweep("V4 build_brief.wrap", l
 v5 = load("mqc-trial-confrontation-master", "geom"); sweep("V5 geom.wrap_w", lambda t, w: v5.wrap_w(t, w, 14))
 v6 = load("mqc-legal-chart-master", "kernel"); sweep("V6 kernel.wrap", lambda t, w: v6.wrap(t, 14, w))
 v7 = load("mqc-legal-courseware-master", "deck"); sweep("V7 deck._text_lines", lambda t, w: v7._text_lines(t, 14, w))
+# V2 时间轴卡片正文走 geom.wrap_atomic（2026-12-06 补进题库：原来只测了它底下的 V1 common.wrap）
+_v2d = os.path.join(SK, "mqc-timeline-master", "scripts"); sys.path.insert(0, _v2d)
+v2 = load("mqc-timeline-master", "geom"); sweep("V2 geom.wrap_atomic", lambda t, w: v2.wrap_atomic(t, 14, w, c1.wrap, c1.text_w))
+sys.path.remove(_v2d)
 
 # 二、删字改义须确认（V2）
 om = load("mqc-timeline-master", "omission")
