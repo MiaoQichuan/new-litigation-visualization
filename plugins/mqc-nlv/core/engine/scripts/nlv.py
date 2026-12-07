@@ -7,7 +7,7 @@
 用法：
   nlv.py init   案件目录 [--kind 争议|交易] [--pack lending……] [--title 案名]  建案件（只建引擎自己的 .nlv 目录）
   nlv.py next   案件目录                         现在该做的一件事
-  nlv.py said   案件目录 问题号 "律师原话"       记律师的话（问题号见 next 的输出）
+  nlv.py said   案件目录 问题号 "律师原话" [--改] 记律师的话（问题号见 next 的输出；改已答过的一问要加 --改）
   nlv.py fallback 案件目录 问题号                律师说「你看着办」或答不了：程序按第三十条兜底并标明
   nlv.py add    案件目录 文件…… --as 书证        加材料（陈述、书证、电子数据、证言；收 .txt .md .docx .doc 与有文字层的 PDF）
   nlv.py submit 案件目录 文件                    交回模型做的东西（环节②：一批抽取结果）
@@ -882,7 +882,10 @@ def change_of(st, text):
     return None
 
 
-def do_said(case, q, text):
+ONE_ANSWER = {"Q1", "Q2", "Q3", "P", "R1", "B1", "V1", "K", "S"}   # 一问一答的坐标与决定；OK、MAT、FIX、D-* 是同一处可反复答的
+
+
+def do_said(case, q, text, amend=False):
     st = load(case)
     text = text.strip()
     if not text:
@@ -895,6 +898,11 @@ def do_said(case, q, text):
     known = {"Q1", "Q2", "Q3", "P", "MAT", "R1", "B1", "FIX", "V1", "K", "S", "OK"}
     if q not in known and not q.startswith("D-"):
         raise SystemExit(f"没有记下：没有 {q} 这一问。" + (f"引擎现在等律师答的是 {want}：nlv.py said 案件目录 {want} \"律师原话\"" if want else "跑 nlv.py next 看下一步"))
+    if want and q != want and q in ONE_ANSWER and st["said"].get(q) and not amend:
+        # V0 复杂材料实测：律师答 V1 的话被记到了已答过的 P 上，P 的答复被覆盖，图按错的代理方出。已答过的一问不经说明不许改
+        raise SystemExit(f"没有记下：{q} 律师已经答过（「{st['said'][q][-1]['text'][:30]}」），引擎现在等的是 {want}。"
+                         f"律师这句话是答 {want} 的，请跑：nlv.py said 案件目录 {want} \"律师原话\"；"
+                         f"律师确实要改 {q} 的答复，加 --改：nlv.py said 案件目录 {q} \"律师原话\" --改")
     if want and q != want:
         print(f"注意：引擎现在等律师答的是 {want}，这句话记到了 {q}（当作改了 {q} 的答复）。"
               f"律师这句话如果是答刚才那一问，请再跑：nlv.py said 案件目录 {want} \"律师原话\"", file=sys.stderr)
@@ -990,7 +998,7 @@ def do_said(case, q, text):
             ch = change_of(st, text)
             if ch:
                 save(case, st); meter(case, "said", q=q, ok=False, why=f"律师要改{ch}")
-                st = do_said(case, ch, text)
+                st = do_said(case, ch, text, amend=True)
                 st = load(case); st["said"].setdefault("改动", []).append(dict(t=now(), at="OK", q=ch, text=text))
                 save(case, st)
                 return st
@@ -1152,7 +1160,7 @@ def main(argv):
     if cmd == "said":
         if len(argv) < 5:
             raise SystemExit("用法：nlv.py said 案件目录 问题号 \"律师原话\"")
-        st = do_said(case, argv[3], argv[4]); t = next_task(st)
+        st = do_said(case, argv[3], argv[4], amend="--改" in argv[5:]); t = next_task(st)
         print("已记。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "")); return 0
     if cmd == "fallback":
         st = do_fallback(case, argv[3]); t = next_task(st)

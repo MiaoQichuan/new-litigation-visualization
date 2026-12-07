@@ -239,7 +239,10 @@ expect("代理哪一方" in out, "前提：引擎在等代理方 P", out[-200:])
 rc, out = run("said", c, "X9", "原告张三")
 expect(rc != 0 and "没有 X9 这一问" in out and "said 案件目录 P" in out, "认不出的问题号：不记，说清该用 P", out)
 rc, out = run("said", c, "Q3", "原告张三")
-expect("引擎现在等律师答的是 P" in out and "said 案件目录 P" in out, "记到别的一问：照收，但说清引擎还在等 P", out)
+expect(rc != 0 and "已经答过" in out and "said 案件目录 P" in out and st(c)["said"]["Q3"][-1]["text"] == "借款已交付",
+       "记到已答过的一问（V0 复杂材料实测：V1 的答复覆盖了 P）：不记，说清该记到 P、真要改加 --改", out)
+rc, out = run("said", c, "Q3", "借款已交付，也已部分还款", "--改")
+expect(rc == 0 and "引擎现在等律师答的是 P" in out and st(c)["said"]["Q3"][-1]["text"].startswith("借款已交付，也"), "加 --改：照收，并说清引擎还在等 P", out)
 
 # 18（V0 复杂材料实测）非诉题包按争议建了案，律师答「谈判前」：说清像交易事务的时间、请律师确认；改成交易事务后按交易的时间重问
 c = tempfile.mkdtemp(); run("init", c, "--title", "测试")
