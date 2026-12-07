@@ -63,6 +63,10 @@ _v4 = {f["fid"] for f in json.load(open(os.path.join(_O, "v4-casefile.json"), en
 _om = json.load(open(os.path.join(_O, "取舍清单.json"), encoding="utf-8"))
 expect(not ({"LF04", "LF05", "LF07", "LF13"} & _v4) and any(o["id"] == "LF04" and o["module"] == "V4" and "第五十四条" in o["why"] for o in _om),
        "约定的事（借期、利率、保证）不列进大事记，写进取舍清单", sorted(_v4))
+_B = json.load(open(_bp, encoding="utf-8")); _r = next(e for e in _B["elements"] if e["type"] == "法律关系"); _r["state"] = "约定"
+json.dump(_B, open(_bp, "w", encoding="utf-8"), ensure_ascii=False); sh([sys.executable, f"{SCR}/project_more.py", _bp, _O, "V1"])
+_e = next(x for x in json.load(open(os.path.join(_O, "v1-relationship.json"), encoding="utf-8"))["edges"] if x["from"] == _r["from"] and x["to"] == _r["to"])
+expect(_e["label"].endswith("（约定）"), "V1 一律实线：约定的关系在关系名后写明「约定」，不画成已成立", _e)
 shutil.rmtree(_O, ignore_errors=True)
 
 # 金额记载不一与分项（V0 复杂材料实测：一句判决主文里的设计费、违约金、保理成本被当成记载不一，一个案子问了律师 10 处）

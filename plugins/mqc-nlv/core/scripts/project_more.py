@@ -69,7 +69,10 @@ def v1(B, O, omit):
     ends = sorted({x for r in rels for x in (r["from"], r["to"])})
     focus = set(B.get("focus") or [])
     nodes = [{"id": i, "title": re.sub(r"（.*", "", E[i]["name"]), "note": (re.search(r"（(.+)）", E[i]["name"]) or [None, ""])[1][:16]} for i in ends]
-    edges = [{"from": r["from"], "to": r["to"], "label": r["label"], **({"emphasis": True} if r["id"] in focus else {})} for r in rels]
+    # 状态不是已发生的关系（约定、推定、拟议、假设），关系名后写明状态（第七十条固定措辞），不画成已成立（第五十四条、红线 12）；
+    # V1 一律实线（第六十八条），所以状态只能靠文字
+    lab = lambda r: r["label"] if r.get("state", "已发生") == "已发生" or r["state"] in r["label"] else f"{r['label']}（{r['state']}）"
+    edges = [{"from": r["from"], "to": r["to"], "label": lab(r), **({"emphasis": True} if r["id"] in focus else {})} for r in rels]
     m = {"schema_version": 1, "diagram_type": "relationship", "layout": "graphviz_relation", "title_text": B["meta"]["title"] + " · 法律关系",
          "engine": "dot", "direction": "LR", "nodes": nodes, "edges": edges,
          "provenance": {"text_policy": "verbatim", "note": "nlv-base/0 投影；主体名、关系用词照录底稿", "uncertainties": []},
