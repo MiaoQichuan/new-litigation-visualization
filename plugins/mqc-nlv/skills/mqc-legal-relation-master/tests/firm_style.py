@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""律所风格（2026-12-06）：认 V7 课件做出的律所风格文件，重点换成律所主色，其余照基础风格。
-  一、奇川风底：图上深红全换成律所主色、别的一个颜色不变；把主色换回去，与奇川风的图逐字相同；判据全过；
-  二、导出物（PPTX、draw.io）跟着换；交付指纹记下律所风格，verify 认得出原样；
-  三、歸藏风底：克莱因蓝换成律所主色，判据全过；
+"""自定义风格（2026-12-06）：认 V7 课件做出的风格文件，重点换成主色，其余照基础风格。
+  一、奇川风底：图上深红全换成主色、别的一个颜色不变；把主色换回去，与奇川风的图逐字相同；判据全过；
+  二、导出物（PPTX、draw.io）跟着换；交付指纹记下自定义风格，verify 认得出原样；
+  三、歸藏风底：克莱因蓝换成主色，判据全过；
   四、拦得住：白描、底不对、灰色主色、太浅的主色（白纸上看不清）、没有名字；
-  五、改坏判得出：律所风格的图里混进别的颜色，G19 不过；
-  六、不给律所风格：出图与原来逐字节相同（随包示例不受影响）。
-用的是虚构的律所风格，不是哪家律所的真模板。"""
+  五、改坏判得出：自定义风格的图里混进别的颜色，G19 不过；
+  六、不给自定义风格：出图与原来逐字节相同（随包示例不受影响）。
+用的是虚构的自定义风格，不是哪家律所的真模板。"""
 import json, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8")
@@ -35,11 +35,11 @@ r0 = make(o0, cq); r1 = make(o1, cq, "--firm", W("f.json", FS))
 a = open(os.path.join(o0, "demo-qichuan.svg"), encoding="utf-8").read()
 b = open(os.path.join(o1, "demo-qichuan-firm.svg"), encoding="utf-8").read()
 col = lambda s: {c.upper() for c in re.findall(r"#[0-9A-Fa-f]{6}\b", re.sub(r"<svg[^>]*>", "", s, count=1))}
-ok(r1.returncode == 0 and "#991B1B" not in col(b) and "#1E4E8C" in col(b), "奇川风底：深红全换成律所主色", r1.stdout[-300:] + r1.stderr[-300:])
+ok(r1.returncode == 0 and "#991B1B" not in col(b) and "#1E4E8C" in col(b), "奇川风底：深红全换成主色", r1.stdout[-300:] + r1.stderr[-300:])
 ok(col(a) - {"#991B1B", "#E8D5D5"} == col(b) - {"#1E4E8C", firm.sub_tint("#1E4E8C")}, "其余颜色一个不变")
 strip = lambda s: re.sub(r"<svg[^>]*>", "", s, count=1)
 ok(strip(firm.normalize(b)) == strip(a), "主色换回去，与奇川风的图逐字相同（版式、线、字都没动）")
-ok("判据：全部通过" in r1.stdout and "律所风格「虚构律所风」" in r1.stdout, "判据全过，交付说明写明律所风格", r1.stdout[-400:])
+ok("判据：全部通过" in r1.stdout and "自定义风格「虚构律所风」" in r1.stdout, "判据全过，交付说明写明自定义风格", r1.stdout[-400:])
 import zipfile
 _z = zipfile.ZipFile(os.path.join(o1, "demo-qichuan-firm.pptx"))
 px = "".join(_z.read(n).decode("utf-8", "ignore") for n in _z.namelist() if n.startswith("ppt/slides/") and n.endswith(".xml"))
@@ -49,17 +49,22 @@ ok(th and "991B1B" not in th.upper(), "PPTX 主题色里的深红也换掉", th[
 dx = open(os.path.join(o1, "demo-qichuan-firm.drawio"), encoding="utf-8").read()
 ok("1E4E8C" in dx and "991B1B" not in dx.upper(), "draw.io 跟着换")
 fp = json.load(open(os.path.join(o1, "demo-qichuan-firm-fingerprint.json"), encoding="utf-8"))
-ok(fp.get("firm", {}).get("accent") == "#1E4E8C", "交付指纹记下律所风格")
+ok(fp.get("firm", {}).get("accent") == "#1E4E8C", "交付指纹记下自定义风格")
 v = subprocess.run([sys.executable, os.path.join(SK, "scripts", "verify.py"), o1], capture_output=True, text=True, encoding="utf-8")
 ok(v.returncode == 0 and "全部原样" in v.stdout, "verify 认得出原样", v.stdout[-300:])
 # 五、改坏：混进别的颜色
 bad = b.replace("#1F2933", "#2A6F2A", 1); pb = os.path.join(T, "bad.svg"); open(pb, "w", encoding="utf-8").write(bad)
 g = {x["name"]: x for x in guard_lib.check(pb)[1]}
-ok(not g["G19"]["ok"], "律所风格的图混进别的颜色：G19 判不过", g["G19"]["msg"])
+ok(not g["G19"]["ok"], "自定义风格的图混进别的颜色：G19 判不过", g["G19"]["msg"])
 # 三、歸藏风底
 o2 = os.path.join(T, "gz"); r2 = make(o2, {"style": "歸藏风", "emphasis": {"nodes": [], "edges": []}}, "--firm", W("fg.json", dict(FS, base="歸藏风")))
 s2 = open(os.path.join(o2, "demo-guizang-firm.svg"), encoding="utf-8").read() if r2.returncode == 0 else ""
-ok(r2.returncode == 0 and "#002FA7" not in col(s2) and "#1E4E8C" in col(s2) and "判据：全部通过" in r2.stdout, "歸藏风底：克莱因蓝换成律所主色，判据全过", r2.stdout[-300:] + r2.stderr[-200:])
+ok(r2.returncode == 0 and "#002FA7" not in col(s2) and "#1E4E8C" in col(s2) and "判据：全部通过" in r2.stdout, "歸藏风底：克莱因蓝换成主色，判据全过", r2.stdout[-300:] + r2.stderr[-200:])
+# 三之二、直接给一个颜色（2026-12-07）：不必有风格文件，新写法 --custom-style
+o3 = os.path.join(T, "hex"); r3 = make(o3, cq, "--custom-style", "#1E4E8C")
+s3 = open(os.path.join(o3, "demo-qichuan-firm.svg"), encoding="utf-8").read() if r3.returncode == 0 else ""
+ok(r3.returncode == 0 and "#1E4E8C" in col(s3) and "#991B1B" not in col(s3) and "判据：全部通过" in r3.stdout,
+   "直接给颜色（--custom-style \"#1E4E8C\"）：照样只换重点色、判据全过", r3.stdout[-300:] + r3.stderr[-200:])
 # 四、拦得住
 for why, choice, fs, key in [
     ("白描", {"style": "白描", "emphasis": {"nodes": [], "edges": []}}, FS, "白描"),
@@ -69,7 +74,7 @@ for why, choice, fs, key in [
     ("没有名字", cq, dict(FS, name=""), "名字")]:
     r = make(os.path.join(T, "x"), choice, "--firm", W("x.json", fs))
     ok(r.returncode != 0 and key in (r.stdout + r.stderr), f"拦住：{why}", (r.stdout + r.stderr)[-200:])
-# 六、不给律所风格：与不带这项改动时逐字节同（随包示例另由不改差闸门核）
-ok("data-nlv-firm" not in a, "不给律所风格：图上没有律所风格的标记")
+# 六、不给自定义风格：与不带这项改动时逐字节同（随包示例另由不改差闸门核）
+ok("data-nlv-firm" not in a, "不给自定义风格：图上没有自定义风格的标记")
 shutil.rmtree(T, ignore_errors=True)
 print("\n  全部通过" if not fails else f"\n  {fails} 项不过"); sys.exit(1 if fails else 0)
