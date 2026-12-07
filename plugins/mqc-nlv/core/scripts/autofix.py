@@ -5,6 +5,7 @@
   3. 写了引语没写行号、引语（连同内容引语、日期原文）只在材料的同一行里出现：补行号；
   4. 写了行号没写定位：补「第 N 行」；
   （格式宽容，功能 2-3，12-06）
+  9. 日期原文不在引语里：所引那一行只有这一个日期时，把日期原文补进内容引语 qx（q 照旧作第一段）；
   8. 只到年份的日期（p: year 或 s 只写四位年份）：按规矩改为 p: none，日期原文留在 raw；
   5. 日期写了 s、没写精度 p，日期原文 raw 换算出来正好是 s：按 raw 补 p（到日 day、到月 month）；没有 raw 的不补，不猜精度；
   6. 金额写成文字（"50万"、"480,000.00元"、"¥500,000"）：只含数字、千分位、小数点、万、元、¥ 的，按底稿的金额单位（meta.unit，默认元）换算成数；别的写法不动；
@@ -44,6 +45,10 @@ def fix_date(s):
     return f"{y}-{int(mo):02d}" + (f"-{int(d):02d}" if d else "")
 
 
+DT9 = re.compile(r"(?:\d{4}年)?\d{1,2}月\d{1,2}日(?:\s?\d{1,2}[:：]\d{2})?|\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2}(?:\s?\d{1,2}[:：]\d{2})?"
+                 r"|\d{1,2}/\d{1,2}\s?\d{1,2}[:：]\d{2}|\d{4}年\d{1,2}月")
+
+
 def fix(b):
     b = copy.deepcopy(b); log = []
     M = {m["id"]: m for m in b.get("materials") or []}
@@ -79,6 +84,16 @@ def fix(b):
                     got = fix_date(v)
                     if got:
                         r[key] = got; log.append(dict(path=f"{p}.{key}", rule="日期写法", before=v, after=got))
+            # 9. 日期原文不在引语里（精修 12-07：退回留档里最多的一类，8/16 条）。所引那一行里有这个日期原文，
+            #    且那一行只有这一个日期时，把日期原文作为一段内容引语补进 qx（原有 q 照旧作第一段，图上的主要内容不变）；
+            #    那一行有两个以上日期的不补——日期可能是别的事的，交模型或律师定
+            raw = r.get("raw")
+            if raw and isinstance(r.get("ln"), int) and 0 <= r["ln"] < len(L) and r.get("q"):
+                line = L[r["ln"]]; q_all = nz(r["q"]) + "".join(nz(x) for x in r.get("qx") or [])
+                if nz(raw) not in q_all and raw in line and len(DT9.findall(line)) == 1 and raw in "".join(DT9.findall(line)):
+                    before = list(r.get("qx") or [])
+                    r["qx"] = (before or [r["q"]]) + [raw]
+                    log.append(dict(path=f"{p}.qx", rule="补日期原文为内容引语", before=before or None, after=r["qx"]))
             # 8. 只到年份的日期（V0 验证第 2 轮：Sonnet 三次写 p: year、s: 2019，连退三次停下）。底稿的日期只到月、到日，
             #    只有年份的照规矩写 p: none（不确定、不上日期轴），原文留在 raw，不丢
             if r.get("p") == "year" or (isinstance(r.get("s"), str) and re.fullmatch(r"\d{4}", r["s"].strip())):
