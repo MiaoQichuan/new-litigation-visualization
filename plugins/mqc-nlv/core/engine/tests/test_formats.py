@@ -49,6 +49,21 @@ expect(rc == 0 and mats()[-1]["lines"] == ["张三：请于6月15日前还款。
 p = os.path.join(d, "乱码.txt"); open(p, "wb").write(bytes(range(128, 256)) * 4)
 rc, out = run("add", case, p, "--as", "电子数据")
 expect(rc != 0, "读不通的编码：拒，不把乱码当原文", out)
+try:
+    import openpyxl, datetime
+    p = os.path.join(d, "还款登记表.xlsx"); wb = openpyxl.Workbook(); ws = wb.active; ws.title = "还款"
+    ws.append(["日期", "金额（元）", "备注"]); ws.append([datetime.datetime(2023, 6, 15), 20000, "现金"])
+    ws.append([datetime.date(2023, 7, 1), 30000.5, None]); ws.append([None, None, None]); ws["B5"] = "=B2+B3"
+    wb.save(p)
+    rc, out = run("add", case, p, "--as", "书证")
+    m = mats()[-1] if mats() else {}
+    expect(rc == 0 and m.get("lines", [])[:4] == ["【工作表：还款】", "日期｜金额（元）｜备注", "2023-06-15｜20000｜现金", "2023-07-01｜30000.5"],
+           "Excel（.xlsx）：一行表格成一行、单元格用｜隔开，日期写成年-月-日，空行不收", (out, m.get("lines")))
+except ImportError:
+    print("  SKIP  本机没有 openpyxl，跳过 .xlsx")
+p = os.path.join(d, "明细.csv"); open(p, "w", encoding="gbk").write("日期,金额\n2023-08-01,10000\n")
+rc, out = run("add", case, p, "--as", "书证")
+expect(rc == 0 and mats()[-1]["lines"] == ["日期｜金额", "2023-08-01｜10000"], "GBK 编码的 .csv：照常读成行", out)
 p = os.path.join(d, "照片.jpg"); open(p, "wb").write(b"\xff\xd8\xff\xe0fakejpeg")
 rc, out = run("add", case, p, "--as", "书证")
 expect(rc != 0 and "识读稿" in out, "图片：说清要先读成文字稿", out)

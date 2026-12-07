@@ -329,14 +329,72 @@ def qc_of(st):
 MAT_KINDS = {"陈述": "statement", "书证": "record", "电子数据": "edata", "证言": "testimony"}
 
 
+def _cell(v):
+    import datetime
+    if v is None:
+        return ""
+    if isinstance(v, datetime.datetime):
+        return v.strftime("%Y-%m-%d") if (v.hour, v.minute, v.second) == (0, 0, 0) else v.strftime("%Y-%m-%d %H:%M")
+    if isinstance(v, datetime.date):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, float):
+        return f"{v:.2f}".rstrip("0").rstrip(".") if abs(v) < 1e15 else str(v)
+    return re.sub(r"\s+", " ", str(v)).strip()
+
+
+def read_table(f):
+    """表格 → 行（V0 复杂材料实测：付款登记表、债权计算表是 Excel，原来不收，表里的金额、日期都进不了图）。
+    一行表格成一行，单元格用「｜」隔开，每张工作表前加一行表名；公式取算出的值（文件里存的最后计算结果）。
+    合并单元格只在左上格有值，不补写，免得一个数被当成几条记载。"""
+    name = os.path.basename(f)
+    rows = []
+    if f.lower().endswith(".csv"):
+        import csv
+        raw = open(f, "rb").read()
+        for enc in ("utf-8-sig", "gbk"):
+            try:
+                txt = raw.decode(enc); break
+            except UnicodeDecodeError:
+                txt = None
+        if txt is None:
+            raise SystemExit(f"{name}：认不出编码（只认 UTF-8 与 GBK），请另存为 UTF-8 的 .csv 或 .xlsx")
+        rows = ["｜".join(_cell(c) for c in r).strip("｜") for r in csv.reader(txt.splitlines())]
+    else:
+        try:
+            import openpyxl
+        except ImportError:
+            raise SystemExit(f"{name}：读 .xlsx 要装 openpyxl（pip install openpyxl），或在 Excel 里另存为 .csv 再加进来")
+        try:
+            wb = openpyxl.load_workbook(f, data_only=True, read_only=True)
+        except Exception as e:
+            raise SystemExit(f"{name}：打不开（{type(e).__name__}），请在 Excel 里另存为 .xlsx 或 .csv 再加进来")
+        for ws in wb.worksheets:
+            body = []
+            for r in ws.iter_rows(values_only=True):
+                cells = [_cell(c) for c in r]
+                while cells and not cells[-1]:
+                    cells.pop()
+                if any(cells):
+                    body.append("｜".join(cells))
+            if body:
+                rows.append(f"【工作表：{ws.title}】"); rows += body
+        wb.close()
+    rows = [r for r in rows if r.strip()]
+    if not rows:
+        raise SystemExit(f"{name}：表里没有内容")
+    return rows
+
+
 def read_lines(f):
     """材料 → 行。文字稿（.txt、.md）按行读；Word（.docx、.doc）与有文字层的 PDF，用时间轴大师的读取器
     （读取规矩只有一份，不另写）：抽出文字、清掉页码与断行，再按段落成行。扫描件、照片没有文字层，说清怎么办。
     行号是后面引语、定位、逐行核对的依据，读法定下后同一份材料每次读出的行一样。"""
     ext = os.path.splitext(f)[1].lower()
+    if ext in (".xlsx", ".xlsm", ".csv"):
+        return read_table(f)
     if ext not in (".txt", ".md", ".docx", ".doc", ".pdf"):
-        raise SystemExit(f"{os.path.basename(f)}：只收文字稿（.txt、.md）、Word（.docx、.doc）与有文字层的 PDF。"
-                         "图片、扫描件请先逐页读成文字稿（.txt），作为识读稿加进来")
+        raise SystemExit(f"{os.path.basename(f)}：只收文字稿（.txt、.md）、Word（.docx、.doc）、表格（.xlsx、.csv）与有文字层的 PDF。"
+                         "图片、扫描件请先逐页读成文字稿（.txt），作为识读稿加进来；旧版 .xls 请另存为 .xlsx")
     v2 = os.path.normpath(os.path.join(SKILLS, "mqc-timeline-master", "scripts"))
     if v2 not in sys.path:
         sys.path.insert(0, v2)
