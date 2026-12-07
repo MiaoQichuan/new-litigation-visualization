@@ -27,7 +27,9 @@ sys.path.insert(0, V0)
 
 STAGES = ["⓪ 预置", "① 需求确认", "② 进料汇总", "③ 输出确认", "④ 分发生成", "⑤ 依法修改", "⑥ 质检交付"]
 MAX_RETRY = 3        # 同一处错退回三次即停（R0：同一步报错 12 次）
-BATCH = 40           # 环节②每批给模型的行数
+BATCH = 40           # 环节②每批至少给模型的行数（短材料一批到底）
+BATCH_CHARS = 3000   # 每批字数上限：识读稿常是一行几个字（V0 复杂材料实测：13 份再审材料按 40 行一批排出 186 批），按字数切
+BATCH_MAX = 200      # 每批行数上限
 
 # 环节②给模型的话：只放这一步用得着的（2-8 机器版规范：每步几百字，desc_check 管 800 字以内）
 # 第 3 条后半的来历：E5 第 4 轮被测模型找不到「诉请」这一档；第 5 轮我写成「一方的说法记成主张」说宽了，
@@ -239,8 +241,13 @@ def batches(st):
     out = []
     for m in st["materials"]:
         n = len(m["lines"])
-        for a in range(0, n, BATCH):
-            out.append(dict(key=f"{m['id']}:{a}", d=m["id"], a=a, b=min(n, a + BATCH) - 1))
+        a = 0
+        while a < n:
+            b, chars = a, 0
+            while b < n and b - a < BATCH_MAX and (b - a < BATCH or chars + len(m["lines"][b]) <= BATCH_CHARS):
+                chars += len(m["lines"][b]); b += 1
+            out.append(dict(key=f"{m['id']}:{a}", d=m["id"], a=a, b=b - 1))
+            a = b
     return out
 
 
