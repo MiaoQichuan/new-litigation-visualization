@@ -134,7 +134,7 @@ c = tempfile.mkdtemp(); sim(c, STOP_BEFORE_OK="1", SIM_K="1、2、3")
 expect(st(c).get("k_pending", "").startswith("重点至多两处"), "律师说了三处重点：不收，再问", st(c).get("k_pending"))
 rc, out = run("said", c, "K", "R03")
 expect(st(c).get("focus") == ["R03"], "说编号：记成重点", st(c).get("focus"))
-rc, out = run("next", c)
+run("said", c, "S", "默认"); rc, out = run("next", c)
 expect("重点：R03" in out and "风格：奇川风" in out, "方案写明重点与风格", out[-400:])
 s_ = st(c); expect(s_["style"]["source"].startswith("默认"), "律师说默认：风格标「默认（律师没选）」", s_.get("style"))
 run("said", c, "OK", "同意"); run("next", c)
@@ -241,6 +241,8 @@ expect(rc != 0 and "没有 X9 这一问" in out and "said 案件目录 P" in out
 rc, out = run("said", c, "Q3", "原告张三")
 expect(rc != 0 and "已经答过" in out and "said 案件目录 P" in out and st(c)["said"]["Q3"][-1]["text"] == "借款已交付",
        "记到已答过的一问（V0 复杂材料实测：V1 的答复覆盖了 P）：不记，说清该记到 P、真要改加 --改", out)
+rc, out = run("said", c, "R1", "书证")
+expect(rc != 0 and "还没问过 R1" in out and "R1" not in st(c)["said"], "记到还没问过的一问（实测第 2 轮：材料类型的答复记到了 R1）：不记，说清该记到 P", out)
 rc, out = run("said", c, "Q3", "借款已交付，也已部分还款", "--改")
 expect(rc == 0 and "引擎现在等律师答的是 P" in out and st(c)["said"]["Q3"][-1]["text"].startswith("借款已交付，也"), "加 --改：照收，并说清引擎还在等 P", out)
 

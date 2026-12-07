@@ -106,8 +106,10 @@ for _ in range(20):
     nlv("next", case)
 nlv("said", case, "K", os.environ.get("SIM_K", "不用标重点"))
 nlv("next", case)
-nlv("said", case, "S", os.environ.get("SIM_STYLE", "默认"))
-nlv("next", case)
+_w = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "nlv.py"), "waiting", case], capture_output=True, text=True, encoding="utf-8").stdout.strip()
+if _w == "S":      # 重点没收（如说了三处）时引擎还在等 K，风格这时不答（引擎不收没问过的一问）
+    nlv("said", case, "S", os.environ.get("SIM_STYLE", "默认"))
+    nlv("next", case)
 if os.environ.get("STOP_BEFORE_OK"):
     sys.exit(0)
 nlv("said", case, "OK", "你看着办")          # 不是同意：引擎应当不出图

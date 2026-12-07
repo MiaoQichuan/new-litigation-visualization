@@ -898,6 +898,9 @@ def do_said(case, q, text, amend=False):
     known = {"Q1", "Q2", "Q3", "P", "MAT", "R1", "B1", "FIX", "V1", "K", "S", "OK"}
     if q not in known and not q.startswith("D-"):
         raise SystemExit(f"没有记下：没有 {q} 这一问。" + (f"引擎现在等律师答的是 {want}：nlv.py said 案件目录 {want} \"律师原话\"" if want else "跑 nlv.py next 看下一步"))
+    if want and q != want and q in ONE_ANSWER and not st["said"].get(q) and not amend:
+        # V0 复杂材料实测第 2 轮：律师答材料类型的话被记到了还没问过的 R1 上。没问过的一问不收
+        raise SystemExit(f"没有记下：引擎还没问过 {q}，现在等的是 {want}。律师这句话是答 {want} 的，请跑：nlv.py said 案件目录 {want} \"律师原话\"")
     if want and q != want and q in ONE_ANSWER and st["said"].get(q) and not amend:
         # V0 复杂材料实测：律师答 V1 的话被记到了已答过的 P 上，P 的答复被覆盖，图按错的代理方出。已答过的一问不经说明不许改
         raise SystemExit(f"没有记下：{q} 律师已经答过（「{st['said'][q][-1]['text'][:30]}」），引擎现在等的是 {want}。"
