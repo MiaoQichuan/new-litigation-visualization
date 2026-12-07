@@ -1,5 +1,9 @@
 # Changelog
 
+## 未发布
+
+- 加（2026-12-07）：`paper.frame` 可带图的性质注（`note`），时间轴大师用；不给时输出不变。
+
 ## Unreleased
 
 ### Fixed

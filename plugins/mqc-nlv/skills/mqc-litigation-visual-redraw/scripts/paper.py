@@ -74,7 +74,10 @@ LAND_W, LAND_H = SHEET_LAND_W - 2 * PAD_LR, SHEET_LAND_H - 2 * PAD_TB
 PORT_W, PORT_H = SHEET_PORT_W - 2 * PAD_LR, SHEET_PORT_H - 2 * PAD_TB
 
 
-def frame(svg, landscape=True):
+NOTE_H = 22          # 图的性质注（如「说明图，不是证据」）占的高度：放在下白边之上，不挤内容
+
+
+def frame(svg, landscape=True, note=None):
     """把渲出来的内容裱进整幅：四周加白边，画布长到整幅尺寸。
 
     渲染器一律只画内容，不管白边。白边在最后一步统一加，因为它是纸的事、不是排布的事；
@@ -86,13 +89,16 @@ def frame(svg, landscape=True):
     if not m:
         return svg
     w0, h0 = float(m.group(1)), float(m.group(2))
-    W2, H2 = W, h0 + 2 * PAD_TB
+    W2, H2 = W, h0 + 2 * PAD_TB + (NOTE_H if note else 0)
     body = svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W2:.0f}" '
             f'height="{H2:.0f}" viewBox="0 0 {W2:.0f} {H2:.0f}">')
     dx = (W2 - w0) / 2
+    # 图的性质（规范第五十九、六十条：说明图必须标明性质，不得让人误以为它是证据）。调用方给了才画；不给，产物与原来逐字节相同
+    tail = (f'\n<text data-role="nature-note" x="{dx + w0:.1f}" y="{PAD_TB + h0 + NOTE_H - 6:.0f}" font-size="12" '
+            f'fill="#6B6B6B" text-anchor="end">{note.replace("&", "&amp;").replace("<", "&lt;")}</text>') if note else ""
     return (f"{head}\n<rect width=\"{W2:.0f}\" height=\"{H2:.0f}\" fill=\"#FFFFFF\"/>\n"
-            f'<g transform="translate({dx:.1f},{PAD_TB})">{body}</g>\n</svg>')
+            f'<g transform="translate({dx:.1f},{PAD_TB})">{body}</g>{tail}\n</svg>')
 
 # ---- 清晰度：与尺寸是两件事 ---------------------------------------------
 # 画布上限管的是「字够不够大」：993px 宽时最小的字正好 8pt。它管不到「印出来清不清

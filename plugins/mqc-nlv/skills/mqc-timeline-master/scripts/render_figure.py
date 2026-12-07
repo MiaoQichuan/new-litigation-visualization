@@ -50,7 +50,7 @@ def _sheet_size(path):
     return (float(m.group(1)), float(m.group(2))) if m else (0.0, 0.0)
 
 
-def _frame_file(path, landscape=True):
+def _frame_file(path, landscape=True, note=None):
     """把已写出的图裱进整幅：四周加白边，长宽比贴着可打印区。
 
     白边由图自己带，是作者定的：图本身已经有白边，再叠上 Word 的页边距就是在留白之上
@@ -60,7 +60,7 @@ def _frame_file(path, landscape=True):
     五份然后开始漂移。
     """
     svg = open(path, encoding="utf-8-sig").read()
-    open(path, "w", encoding="utf-8").write(paper.frame(svg, landscape=landscape))
+    open(path, "w", encoding="utf-8").write(paper.frame(svg, landscape=landscape, note=note))
 
 
 def deliver(m, out_path):
@@ -78,7 +78,7 @@ def deliver(m, out_path):
         try:
             svg, w, h = render_spans_v2.render(m)
             open(out_path, "w", encoding="utf-8").write(svg)
-            _frame_file(out_path, landscape=True)
+            _frame_file(out_path, landscape=True, note=m.get("nature_note"))
             return ("期间型", "横向", f"{len(m['spans'])} 段期间，重叠关系是本图的论点。",
                     _sheet_size(out_path))
         except Exception as exc:
@@ -88,7 +88,7 @@ def deliver(m, out_path):
         try:
             svg, w, h = render_dated_v2.render(m)
             open(out_path, "w", encoding="utf-8").write(svg)
-            _frame_file(out_path, landscape=True)
+            _frame_file(out_path, landscape=True, note=m.get("nature_note"))
             return ("日期型", "横向", f"{len(evs)} 个时点全部有精确日期，"
                                      f"轴按等长的单位格铺开，距离本身在说话。",
                     _sheet_size(out_path))
@@ -124,7 +124,7 @@ def choose_and_render(m, out_path):
     else:
         over = paper.over_budget(w, h, landscape=True)
         if not over:
-            _frame_file(out_path, landscape=True)
+            _frame_file(out_path, landscape=True, note=m.get("nature_note"))
             bands = f"轴上 {bu} 条泳道、轴下 {bd} 条" if (bu + bd) > 2 else "一层上下交替"
             return ("横向", f"{len(m.get('events', []))} 个元素在 A4 横版上排得下："
                             f"{bands}，卡宽 {render_multiband.CARD_W:.0f}px。",
@@ -136,7 +136,7 @@ def choose_and_render(m, out_path):
     # NameError，看不出是哪一档没走通。
     try:
         w, h, k, cw = render_vcolumns.render(m, out_path)[:4]
-        _frame_file(out_path, landscape=False)
+        _frame_file(out_path, landscape=False, note=m.get("nature_note"))
     except Exception as exc2:
         raise RuntimeError(
             f"横向与纵向都没走通。横向：{why}；纵向：{exc2}") from exc2
