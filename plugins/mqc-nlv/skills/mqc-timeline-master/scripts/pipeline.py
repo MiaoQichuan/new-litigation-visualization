@@ -465,7 +465,7 @@ def _ask_style():
     print()
     print("把使用者的选择填进去：" + PIPE + " style <编号>")
     print("律所有自己的风格文件（V7 课件做出的 style.json）的，选奇川风或歸藏风后再跑："
-          + PIPE + " firm <文件>　重点换成律所主色，其余照所选风格")
+          + PIPE + " custom-style <颜色或文件>　只把重点色换成这个主色，其余照所选风格")
     print()
     print("同一轮顺带问格式（可多选）：1 SVG　2 PNG　3 PPTX　4 VSDX　5 drawio")
     print("  不回 = 1,3（SVG + PPTX）；PNG 要本机有转图工具，选了才出。")
@@ -519,28 +519,28 @@ def _firm_mod():
 
 
 def stage_firm(arg):
-    """律所风格（2026-12-06）：认 V7 课件做出的律所风格文件，重点换成律所主色，其余照所选风格。
+    """自定义风格（2026-12-06）：认 V7 课件做出的风格文件，重点换成主色，其余照所选风格。
     规矩与 V3 关系图、V6 图表同一套（V1 firm_accent.py）：只换重音色；主色不能是灰、要看得清；白描不出。
     `firm 清除` 取消。存进状态的是校验过的那几项（名字、底、主色），不是文件路径。"""
     st = _load(STATE, "先跑到 style")
     if str(arg).strip() in ("清除", "取消", "none", "off"):
         st.pop("firm", None)
         _save(st)
-        print("已取消律所风格，按所选风格出图。")
+        print("已取消自定义风格，按所选风格出图。")
         return
     if not arg:
-        print("用法：" + PIPE + " firm <律所风格文件>　或　firm 清除")
+        print("用法：" + PIPE + " custom-style <颜色如 #1E4E8C，或风格文件>　或　custom-style 清除")
         sys.exit(1)
     FA = _firm_mod()
     try:
         f = FA.load(arg, st.get("style") or "奇川风")
     except FA.FirmError as e:
-        print(f"律所风格用不了：{e}")
+        print(f"自定义风格用不了：{e}")
         sys.exit(1)
     st["firm"] = f
     st.pop("omission_review", None)
     _save(st)
-    print(f"已用律所风格「{f['name']}」：{f['base']}为底，重点换成律所主色 {f['accent']}，其余照{f['base']}。")
+    print(f"已用自定义风格「{f['name']}」：{f['base']}为底，重点换成主色 {f['accent']}，其余照{f['base']}。")
 
 
 def scope_sids(st):
@@ -1347,7 +1347,7 @@ def stage_render(out):
         import checkpoint as _CPF
         _want = _CPF.parse_formats(",".join(st.get("formats") or []))
         _fmts = EX.deliver(out, m, formats=_want, style=st.get("style"))
-        if st.get("firm"):                 # PPTX 主题色里的重音也换成律所主色
+        if st.get("firm"):                 # PPTX 主题色里的重音也换成主色
             FA = _firm_mod()
             for _f, _pth, _note in _fmts:
                 if _pth and str(_pth).lower().endswith(".pptx"):
@@ -1558,20 +1558,20 @@ def _apply_style(st, out, layout=None):
 
 
 def _apply_firm(st, out):
-    """律所风格：风格变换之后、转各种格式之前，只把重音色换成律所主色（V1 firm_accent.py）。
-    选风格之后又改了风格、底对不上的，不出律所风格，照实说。"""
+    """自定义风格：风格变换之后、转各种格式之前，只把重音色换成主色（V1 firm_accent.py）。
+    选风格之后又改了风格、底对不上的，不出自定义风格，照实说。"""
     f = st.get("firm")
     if not f:
         return
     FA = _firm_mod()
     try:
-        f = FA.load(dict(f), st.get("style") or "奇川风")      # 再校验一遍：选完律所风格后可能改过风格
+        f = FA.load(dict(f), st.get("style") or "奇川风")      # 再校验一遍：选完自定义风格后可能改过风格
     except FA.FirmError as e:
-        print(f"  律所风格没有用上：{e}")
+        print(f"  自定义风格没有用上：{e}")
         return
     svg = open(out, encoding="utf-8-sig").read()
     open(out, "w", encoding="utf-8").write(FA.apply(svg, f))
-    print(f"  律所风格：「{f['name']}」，重点换成律所主色 {f['accent']}（主图与所有格式都按这个出）")
+    print(f"  自定义风格：「{f['name']}」，重点换成主色 {f['accent']}（主图与所有格式都按这个出）")
 
 
 def _kill_autospace(docx):
@@ -1829,7 +1829,7 @@ STEPS = [
     ("pick",           "用户", "第一轮：勾材料来源（含「全部」）", ""),
     ("span <编号|全部>", "用户", "第二轮：勾时间段（粒度按跨度自适应）", ""),
     ("style <1-4>",    "用户", "第三轮：呈报给谁 → 白描 / 奇川风 / 歸藏风 / 让 AI 定", ""),
-    ("firm <文件>",    "可选", "律所风格：重点换成律所主色（V7 做出的 style.json；白描不出）", ""),
+    ("custom-style <颜色或文件>", "可选", "自定义风格：只把重点色换成主色（颜色或 V7 做出的 style.json；白描不出）", ""),
     ("scope",          "代码", "列出勾选范围内的句子（逐句判定只判这些）", ""),
     ("offer",          "模型", "划分并给勾选清单", "verdicts.json + parts.json"),
     ("budget <编号|all>", "用户", "勾哪几个部分", ""),
@@ -2069,7 +2069,7 @@ if __name__ == "__main__":
         stage_span(sys.argv[2] if len(sys.argv) > 2 else "全部")
     elif cmd == "style":
         stage_style(sys.argv[2] if len(sys.argv) > 2 else "")   # 不回 = 1（奇川风），与提示一致
-    elif cmd == "firm":
+    elif cmd in ("custom-style", "firm"):       # firm 是旧写法，照样认
         stage_firm(sys.argv[2] if len(sys.argv) > 2 else "")
     elif cmd == "scope":
         stage_scope()

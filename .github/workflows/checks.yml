@@ -211,6 +211,8 @@ jobs:
           python plugins/mqc-nlv/skills/mqc-trial-confrontation-master/tests/palette_checks.py
           python plugins/mqc-nlv/skills/mqc-trial-confrontation-master/tests/ingest_checks.py
           python plugins/mqc-nlv/skills/mqc-trial-confrontation-master/tests/cli_checks.py
+          # 按规范（PR #13）：决定性要件经律师确认才标深红、无争议部分不进图。原来只在本模块的 run_checks 里，CI 没跑到
+          python plugins/mqc-nlv/skills/mqc-trial-confrontation-master/tests/spec_checks.py
 
       # 用户大多在中文 Windows 上：不写编码时，Python 按系统区域设置读写，那里是 GBK。
       # 积成（案图）在 Windows 上跑 CI；我们这里在 Linux 上造一个 GBK 区域设置，把同一套回归再跑一遍

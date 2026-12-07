@@ -4,7 +4,7 @@ import re, sys, math
 STUB = 22
 import os as _os, tempfile as _tf
 s = open(sys.argv[1] if len(sys.argv) > 1 else _os.path.join(_tf.gettempdir(), "skel.svg"), encoding="utf-8-sig").read()
-# 律所风格的图：律所主色换回基础风格的原色，按基础风格的色板与规矩核（见 firm.py）
+# 自定义风格的图：主色换回基础风格的原色，按基础风格的色板与规矩核（见 firm.py）
 try:
     import firm as _firm
     _FIRM = re.search(r'<svg[^>]*data-nlv-firm="([^"]*)"', s)
@@ -562,7 +562,7 @@ if _st:
     _sq = len(re.findall(r'<rect data-kind="node"(?![^>]*\srx="[1-9])', s)) if _sty == "奇川风" else 0
     ck("G19", _sty in PALETTE and not _bad and not _sq,
        f"配色就是所选风格「{_sty}」"
-       + (f"·律所风格「{_FIRM.group(1)}」（主色换回原色后核）" if _FIRM else "")
+       + (f"·自定义风格「{_FIRM.group(1)}」（主色换回原色后核）" if _FIRM else "")
        + f"（色板外颜色 {len(_bad)} 种，直角模块 {_sq} 个）")
     if _bad:
         print("        色板外：" + "、".join(_bad[:5]))
