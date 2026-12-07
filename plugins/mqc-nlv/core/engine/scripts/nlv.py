@@ -1307,7 +1307,7 @@ def main(argv):
         if len(argv) < 5:
             raise SystemExit("用法：nlv.py said 案件目录 问题号 \"律师原话\"")
         st = do_said(case, argv[3], argv[4], amend="--改" in argv[5:]); t = next_task(st)
-        print("已记。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "") + "\n（这就是 next 会给的，不用再跑 next）"); return 0
+        print("已记。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "")); return 0
     if cmd == "fallback":
         st = do_fallback(case, argv[3]); t = next_task(st)
         print("已按第三十条兜底并标明。下一件事：" + f"【{t['who']}】{t['say']}"); return 0
@@ -1322,7 +1322,7 @@ def main(argv):
         print(status_text(load(case))); return 0
     if cmd == "add":
         do_add(case, argv[3:]); st = load(case); t = next_task(st)    # 精修第 2 轮：直接给下一件事，省一次 next（当天 14 次 add 后紧跟 next）
-        print("已加材料。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "") + "\n（这就是 next 会给的，不用再跑 next）"); return 0
+        print("已加材料。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "")); return 0
     if cmd == "submit":
         if len(argv) < 4:
             raise SystemExit("用法：nlv.py submit 案件目录 文件")
