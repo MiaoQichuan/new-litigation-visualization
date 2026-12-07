@@ -38,10 +38,15 @@ def found_svg(name):
 def found_v7():
     p = os.path.join(O, "v7", "课件.pptx")
     if not os.path.isfile(p): return None
-    from pptx import Presentation
-    notes = {}
-    for i, sl in enumerate(Presentation(p).slides, 1):
-        notes[i] = sl.notes_slide.notes_text_frame.text if sl.has_notes_slide else ""
+    # 直接读 PPTX 里的 XML，不依赖 python-pptx（CI 与律师电脑上不一定装了；V7 自己用 Node 出 PPTX）
+    import zipfile
+    z = zipfile.ZipFile(p); names = set(z.namelist()); notes = {}
+    slides = sorted((n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)), key=lambda n: int(re.findall(r"\d+", n)[-1]))
+    for n in slides:
+        i = int(re.findall(r"\d+", n)[-1]); rel = f"ppt/slides/_rels/slide{i}.xml.rels"
+        tgt = re.search(r'Target="\.\./notesSlides/(notesSlide\d+\.xml)"', z.read(rel).decode("utf-8")) if rel in names else None
+        xml = z.read("ppt/notesSlides/" + tgt.group(1)).decode("utf-8") if tgt else ""
+        notes[i] = "".join(re.findall(r"<a:t>([^<]*)</a:t>", xml)).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     tr = {}
     for f in glob.glob(os.path.join(O, "v7", "assets", "*-trace.json")):
         for r in json.load(open(f, encoding="utf-8"))["rows"]:
