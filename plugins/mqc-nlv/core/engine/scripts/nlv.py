@@ -229,7 +229,8 @@ def next_task(st):
             if st.get("approval"):
                 st["approval_void"] = "方案改过，原来的同意作废"
             return dict(who="律师", ask="OK", say=plan_text(pl) + "\n\n同意按这个方案出图吗？",
-                        how="原样转给律师；律师回答后跑：nlv.py said 案件目录 OK \"律师原话\"。律师没明说同意，就不出图")
+                        how="原样转给律师；律师不论是同意、不同意还是要改什么（如「受众改成客户」「重点改成第一笔」），都原样跑："
+                            "nlv.py said 案件目录 OK \"律师原话\"，由引擎改了再拟方案。不要自己追问或解释律师的话。律师没明说同意，就不出图")
         return dict(who="引擎", say="律师已同意方案。", how="", advance=4)
     if st["stage"] == 4:
         fx = v4_title_faults(st)
