@@ -30,6 +30,9 @@ try:
 except ImportError:
     print("  SKIP  本机没有 python-docx，跳过 .docx")
 try:
+    import importlib.util as _iu
+    if not (_iu.find_spec("pypdf") or _iu.find_spec("fitz") or _iu.find_spec("pymupdf")):
+        raise ImportError("没有 PDF 读取库")      # CI 只装了生成 PDF 的 reportlab，没装读取的 pypdf：读不了就跳过，不算失败
     from reportlab.pdfgen import canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.cidfonts import UnicodeCIDFont
@@ -42,7 +45,7 @@ try:
     m = mats()[-1] if mats() else {}
     expect(rc == 0 and any("480,000.00" in l for l in m.get("lines") or []), "有文字层的 PDF：读出文字成行", (out, m.get("lines")))
 except ImportError:
-    print("  SKIP  本机没有 reportlab，跳过 PDF")
+    print("  SKIP  本机没有 reportlab 或 PDF 读取库（pypdf、PyMuPDF），跳过 PDF")
 p = os.path.join(d, "短信.txt"); open(p, "w", encoding="gbk").write("张三：请于6月15日前还款。\n")
 rc, out = run("add", case, p, "--as", "电子数据")
 expect(rc == 0 and mats()[-1]["lines"] == ["张三：请于6月15日前还款。"], "GBK 编码的 .txt（中文 Windows 记事本）：照常读对", out)
