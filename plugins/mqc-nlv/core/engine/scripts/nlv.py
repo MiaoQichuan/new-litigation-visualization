@@ -959,13 +959,29 @@ def render(case, st):
     return st
 
 
+_CASE = None
+
+
 def coverage_text(st):
-    """覆盖视图（功能 4-10）：原文里没有被任何引语用到的行，留给律师扫读，防漏抽。"""
+    """覆盖视图（功能 4-10）：原文里没有被任何引语用到的行，留给律师扫读，防漏抽。
+    精修第 2 轮（12-07）：原来只列前 12 行、每行截 40 字，其余写「……」；被测模型转给律师时还会再缩，几轮里有的只转了一句
+    「扫读完了吗」，一行都没给律师看（0025：259 行；9 万字判决：60 行）。现在没引用的行全文写进案件目录的一个文件，
+    问话里只给行数、各材料各几行和文件位置，短到模型不必缩。"""
     used = {(r["d"], r["ln"]) for e in st["elements"] for r in e.get("recs") or [] if isinstance(r.get("ln"), int)}
     tot = sum(len(m["lines"]) for m in st["materials"])
     miss = [(m["id"], i, m["lines"][i]) for m in st["materials"] for i in range(len(m["lines"])) if (m["id"], i) not in used]
-    head = f"底稿共 {len(st['elements'])} 条元素；原文 {tot} 行里有 {len(miss)} 行没有被任何元素引用，请律师扫读有没有漏抽："
-    return head + "".join(f"\n  {d} [{i}] {t[:40]}" for d, i, t in miss[:12]) + ("\n  ……" if len(miss) > 12 else "")
+    rel = os.path.join(".nlv", "out", "未引用的行.md")
+    if _CASE:
+        os.makedirs(os.path.join(_dir(_CASE), "out"), exist_ok=True)
+        with open(os.path.join(_CASE, rel), "w", encoding="utf-8") as f:
+            f.write(f"# 没有被任何元素引用的原文（{len(miss)} 行，共 {tot} 行）\n\n请逐行扫读，看有没有该抽而没抽的事。行号从 0 起，与底稿记载的 ln 一致。\n")
+            for m in st["materials"]:
+                rows = [(i, t) for d, i, t in miss if d == m["id"]]
+                if rows:
+                    f.write(f"\n## {m['id']}《{m['name']}》（{len(rows)} 行）\n\n" + "".join(f"- [{i}] {t}\n" for i, t in rows))
+    per = "、".join(f"{m['id']} {sum(1 for d, _, _ in miss if d == m['id'])} 行" for m in st["materials"] if any(d == m["id"] for d, _, _ in miss))
+    return (f"底稿共 {len(st['elements'])} 条元素；原文 {tot} 行里有 {len(miss)} 行没有被任何元素引用（{per or '无'}），"
+            f"全文在案件目录的 {rel}，请打开逐行扫读有没有漏抽。")
 
 
 def change_of(st, text):
@@ -1238,6 +1254,8 @@ def main(argv):
     if len(argv) < 3 or argv[1] in ("-h", "--help"):
         print(__doc__.strip()); return 0
     cmd, case = argv[1], argv[2]
+    global _CASE
+    _CASE = case
     if cmd == "init":
         kind = argv[argv.index("--kind") + 1] if "--kind" in argv else "争议"
         if kind not in ("争议", "交易"):
@@ -1277,7 +1295,7 @@ def main(argv):
         if len(argv) < 5:
             raise SystemExit("用法：nlv.py said 案件目录 问题号 \"律师原话\"")
         st = do_said(case, argv[3], argv[4], amend="--改" in argv[5:]); t = next_task(st)
-        print("已记。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "")); return 0
+        print("已记。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "") + "\n（这就是 next 会给的，不用再跑 next）"); return 0
     if cmd == "fallback":
         st = do_fallback(case, argv[3]); t = next_task(st)
         print("已按第三十条兜底并标明。下一件事：" + f"【{t['who']}】{t['say']}"); return 0
@@ -1291,7 +1309,8 @@ def main(argv):
     if cmd == "status":
         print(status_text(load(case))); return 0
     if cmd == "add":
-        do_add(case, argv[3:]); print(f"已加材料。下一步：nlv.py next {case}"); return 0
+        do_add(case, argv[3:]); st = load(case); t = next_task(st)    # 精修第 2 轮：直接给下一件事，省一次 next（当天 14 次 add 后紧跟 next）
+        print("已加材料。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "") + "\n（这就是 next 会给的，不用再跑 next）"); return 0
     if cmd == "submit":
         if len(argv) < 4:
             raise SystemExit("用法：nlv.py submit 案件目录 文件")

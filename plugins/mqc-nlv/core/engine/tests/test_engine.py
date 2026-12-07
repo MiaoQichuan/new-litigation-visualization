@@ -140,7 +140,10 @@ expect(rc != 0 and "不在这一批" in out, "引了别的批次的行（V0 核�
 # 15 好的一批收下，进料完成后给覆盖视图
 rc, out = run("submit", c, os.path.join(TD, "batch_good.json"))
 expect(rc == 0 and "收下" in out and st(c)["stage"] == 3 and len(st(c)["elements"]) == 3, "好的一批收下、进到输出确认", out)
-expect("没有被任何元素引用" in out and "[3] 保证人" in out, "进料完成后列出没被引用的原文，请律师扫读", out)
+_cov = os.path.join(c, ".nlv", "out", "未引用的行.md")
+expect("没有被任何元素引用" in out and "未引用的行.md" in out and len(out.split("没有被任何元素引用")[1]) < 200
+       and os.path.isfile(_cov) and "[3] 保证人" in open(_cov, encoding="utf-8").read(),
+       "进料完成后：没被引用的原文全文写进文件（不截断），问话只给行数与文件位置，短到模型不必缩", out)
 
 # 16 连退三次停下，等律师；律师说重来才清零
 c = ready(); run("add", c, os.path.join(TDM, "借条.txt"), "--as", "书证"); run("next", c)
