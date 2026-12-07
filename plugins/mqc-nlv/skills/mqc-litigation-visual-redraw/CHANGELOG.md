@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- `geom.wrap_atomic` (the copy kept in sync with the timeline master) now keeps thousands separators inside a number: 「12,345,678.90元」 was split at a comma. Synced with V2 (2026-12-06).
+
 ### Added
 - `scripts/firm_accent.py` (2026-12-06): one shared implementation of the firm-style accent swap used by V2 (timeline)
   and V3 (relation map). Reads the V7 firm-style file, validates it with the same rules as V6 (not grey; contrast ≥ 4.5

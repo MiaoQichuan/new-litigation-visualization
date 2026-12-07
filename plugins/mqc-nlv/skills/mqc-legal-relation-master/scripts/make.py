@@ -601,8 +601,8 @@ def main():
                     help="要出哪几种：svg,png,pptx,vsdx,drawio 或 all；不给就看 choice.json，都没有 = svg,pptx")
     ap.add_argument("--shape", choices=("auto", "wide"), default="auto",
                     help="auto：按读法排（多为竖版，插进 A4 Word 竖着读）；wide：横版，放进 16:9 课件页或投影用")
-    ap.add_argument("--firm", default=None,
-                    help="律所风格文件（V7 课件做出的 style.json）：重点换成律所主色，其余照所选风格；不给就看 choice.json 的 firm")
+    ap.add_argument("--custom-style", "--firm", dest="firm", default=None,
+                    help="自定义风格：一个颜色（如 \"#1E4E8C\"）或风格文件（V7 课件做出的 style.json）；只把重点色换成这个主色，其余照所选风格。旧写法 --firm 照样认")
     a = ap.parse_args()
 
     if a.check:
@@ -671,10 +671,10 @@ def main():
         try:
             FIRM = firm_mod.load(a.firm or choice["firm"], st)
         except firm_mod.FirmError as e:
-            die(f"律所风格用不了：{e}")
+            die(f"自定义风格用不了：{e}")
     slug = a.name or cf.get("slug") or "relation"
     base = os.path.join(a.out, f"{slug}-{STYLE_SLUG[st]}" + ("-firm" if FIRM else ""))
-    st_label = f"{st}·律所风格「{FIRM['name']}」（主色 {FIRM['accent']}）" if FIRM else st
+    st_label = f"{st}·自定义风格「{FIRM['name']}」（主色 {FIRM['accent']}）" if FIRM else st
     hot_n, hot_e = set(choice["emphasis"]["nodes"]), set(choice["emphasis"]["edges"])
     master = base + "-master.svg"
 
@@ -685,7 +685,7 @@ def main():
         # 风格写进产物：判据 G19 按它核配色，交出去的图换过颜色、不是所选风格，判不过。
         # 博主事件（2026-12-05）里交出的几张图不是本技能按所选风格出的，当时没有任何东西能发现。
         svg = re.sub(r"<svg\b", f'<svg data-nlv-style="{st}"', svg, count=1)
-        if FIRM:                       # 律所风格：只换重音色，判据换回原色照基础风格核（firm.py）
+        if FIRM:                       # 自定义风格：只换重音色，判据换回原色照基础风格核（firm.py）
             svg = firm_mod.apply(svg, FIRM)
         open(base + ".svg", "w", encoding="utf-8").write(svg)
         try:
@@ -737,7 +737,7 @@ def main():
     files, eguard = exports.export_all(base + ".svg", base, style=st, return_guard=True,
                                        formats=tuple(k for k in ("pptx", "vsdx", "drawio") if k in want))
     if FIRM and isinstance(files.get("pptx"), str) and os.path.isfile(files["pptx"]):
-        firm_mod.patch_pptx(files["pptx"], FIRM)        # 主题色里的重音也换成律所主色
+        firm_mod.patch_pptx(files["pptx"], FIRM)        # 主题色里的重音也换成主色
     if "png" in want:
         files["png"] = to_png(base + ".svg", base + ".png", backends)
     emph = "、".join([next(n["name"] for n in nodes if n["id"] == h) for h in choice["emphasis"]["nodes"]] +
