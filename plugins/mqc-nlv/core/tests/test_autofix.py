@@ -40,4 +40,9 @@ b = copy.deepcopy(B); e_ = next(e for e in b["elements"] if e.get("type") == "�
 b2, log = A.fix(b)
 expect(next(x for x in b2["elements"] if x["id"] == e_["id"])["by"] == ["张三"], "by 写成字符串：包成数组", log[-1:])
 
+b = copy.deepcopy(B); _f = next(e for e in b["elements"] if e.get("type") == "事实" and e.get("recs"))
+_f["recs"][0].update(p="year", s="2019", raw="2019年")
+b2, log = A.fix(b); _r = next(x for x in b2["elements"] if x["id"] == _f["id"])["recs"][0]
+expect(_r.get("p") == "none" and "s" not in _r and _r.get("raw") == "2019年" and any(x["rule"] == "只到年份按不确定" for x in log),
+       "只到年份的日期（p: year）：改为 p: none，原文留在 raw，留痕", _r)
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过"); sys.exit(1 if fails else 0)
