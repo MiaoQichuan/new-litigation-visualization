@@ -35,6 +35,19 @@ for _f in ["tests/casefile.json","examples/case-text-layer.json"]:
     _ri=os.path.join(_tf.mkdtemp(),"ri.json")
     subprocess.run([sys.executable,"scripts/to_render.py",_f,_ri],cwd=ROOT,capture_output=True)
     fails+= run(f"简表 {_f}", [sys.executable, "tests/brief_checks.py", _ri])
+# T4（2026-12-07，V0 终验）：原文里用了直角引号的（网页查询记录「楼盘信息」），主要内容照录，简表不拒；
+# 我们自己生成的文字（事项）里出现直角引号，仍拒
+_ri = os.path.join(_tf.mkdtemp(), "ri.json")
+subprocess.run([sys.executable, "scripts/to_render.py", "tests/casefile.json", _ri], cwd=ROOT, capture_output=True)
+_D = json.load(open(_ri, encoding="utf-8-sig"))
+_D["rows"][0]["content"] = "页面显示：单元状态「可售」。"; json.dump(_D, open(_ri, "w", encoding="utf-8"), ensure_ascii=False)
+_r = subprocess.run([sys.executable, "tests/brief_checks.py", _ri], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+_ok1 = "OK   T4" in _r.stdout
+_D["rows"][0]["item"] = "签订「协议」"; json.dump(_D, open(_ri, "w", encoding="utf-8"), ensure_ascii=False)
+_r = subprocess.run([sys.executable, "tests/brief_checks.py", _ri], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+_ok2 = "FAIL T4" in _r.stdout
+print(("  OK  " if _ok1 and _ok2 else "  FAIL") + " 直角引号：原文照录的放行（%s），自己生成的仍拒（%s）" % (_ok1, _ok2))
+fails += 0 if _ok1 and _ok2 else 1
 # 端到端跑一次示例：出表那一层（build_xlsx / build_docx）原先没有日常覆盖，
 # X 组判据只在 pipeline 里执行，把母表的主体列、证据状态、序号公式改坏全都漏过。
 _out = _tf.mkdtemp()
