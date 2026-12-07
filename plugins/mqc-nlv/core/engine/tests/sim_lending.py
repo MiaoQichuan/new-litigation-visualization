@@ -21,9 +21,13 @@ def nlv(*a, quiet=False):
 
 nlv("init", case, "--pack", "lending", "--title", GOLD["meta"]["title"])
 nlv("next", case)
-nlv("said", case, "Q1", "团队内部看" if os.environ.get("SIM_TEAM") else "给一审法官看")
-nlv("said", case, "Q2", "开庭前")
+nlv("said", case, "Q1", os.environ.get("SIM_Q1") or ("团队内部看" if os.environ.get("SIM_TEAM") else "给一审法官看"))
+nlv("said", case, "Q2", os.environ.get("SIM_Q2", "开庭前"))
 nlv("said", case, "Q3", "借款已经实际交付，李四应当还本付息，王五承担连带责任")
+for _q in ("R1", "R2"):     # 给社会大众、同行看（SIM_Q1）：受限格子确认、脱敏与客户同意
+    nlv("next", case, quiet=True)
+    if subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "nlv.py"), "waiting", case], capture_output=True, text=True, encoding="utf-8").stdout.strip() == _q:
+        nlv("said", case, _q, "确认，要做" if _q == "R1" else "客户已同意")
 nlv("said", case, "P", os.environ.get("SIM_P", "代理原告张三"))
 nlv("next", case)
 mats = GOLD["materials"]

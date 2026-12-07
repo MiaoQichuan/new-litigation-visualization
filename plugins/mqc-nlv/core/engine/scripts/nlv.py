@@ -62,6 +62,7 @@ TIME_WORDS = [("接受咨询", ["咨询"]), ("谈案", ["谈案"]), ("庭前", [
               ("庭审时", ["庭审", "开庭时", "当庭", "庭上"]), ("庭后", ["庭后", "开庭后", "代理词"]),
               ("结案后", ["结案", "判决后", "判了"]), ("被评价后", ["评价"])]
 LEVEL_WORDS = [("再审", ["再审"]), ("二审", ["二审", "上诉"]), ("一审", ["一审"])]
+DESENS = {"同行", "社会大众"}      # 案件以外的人：必须脱敏（第十五条第一项、红线 6）
 LEAVE_IT = ["你看着办", "你定", "随便", "都行", "不知道", "你决定"]
 
 
@@ -169,6 +170,14 @@ def next_task(st):
             return dict(who="律师", ask="R1", say=f"给社会大众、案件审理中（{st['coords']['时间']['value']}）的图，"
                         "按第十五条第四项要先经您确认，并遵守执业规范对案件评论的限制。确认要做吗？",
                         how="原样转给律师；律师确认后跑：nlv.py said 案件目录 R1 \"律师原话\"")
+        if st["coords"]["受众"]["value"] in DESENS and "脱敏确认" not in st["said"]:
+            if st.get("desens_blocked"):
+                return dict(who="律师", ask="R2", say=st["desens_blocked"], how="原样转给律师；律师回答后跑：nlv.py said 案件目录 R2 \"律师原话\"")
+            return dict(who="律师", ask="R2", say=f"给{st['coords']['受众']['value']}看的图必须脱敏（红线 6，第十五条第一项）。"
+                        "程序会把主体名称换成代称（自然人A、单位A……），案号、身份证号、手机号、银行卡号换成〔已脱敏〕，出图后再查一遍；"
+                        "简称、地址、职务、照片里的字程序认不全，出图后请您过目。分享的若是客户的案件，须先取得客户同意（第十五条第三项）。"
+                        "请回答：客户已同意 / 不是客户的案件 / 还没取得同意",
+                        how="原样转给律师；律师回答后跑：nlv.py said 案件目录 R2 \"律师原话\"")
         if "P" not in st["said"]:
             # 代理方：与三问一起问，不算三问（缪律师 12-06 定 A）。有利不利、我方对方都由它推出
             return dict(who="律师", ask="P", say="您代理哪一方？（例如：原告张三、被告一方、出借人；还没起诉的说是哪一方）",
@@ -722,8 +731,30 @@ def plan(st):
                 style=(st.get("style") or {}).get("value"),
                 kinds_to_confirm=[dict(d=m["id"], name=m["name"], kind=m["kind"]) for m in st["materials"] if m.get("kind_by", "律师") != "律师"],
                 base=hashlib.sha256(json.dumps(st["elements"], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12])
+    body["redlines"] = redlines_of(aud, want)
     body["fp"] = hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
     return body
+
+
+def redlines_of(aud, want):
+    """红线清单（附件一、第九十六条、第一百零一条第三项）：哪几条程序查、哪几条请律师判断、哪几条本次不涉及。
+    同意方案即视为律师对「请您判断」各条作了确认；程序查的，出图后结果记进台账。"""
+    machine = ["1 照录逐行核对原文、信息不穿越（材料取得时点不晚于截止日）", "11 图上的数由程序算出、记载不一的不替您选",
+               "12 约定、推定、假设、诉请不上时间轴当作已发生", "10 放不下不截断（各模块自检）"]
+    if aud in DESENS:
+        machine.append("6 脱敏：主体换成代称，出图后查产物里有没有原名、案号、证件号、手机号")
+    human = ["2 不违背法律工作者的身份", "3 不低俗", "4 不虚假陈述、不刻意误导（对方不知道的不利事实可以不提，但不作相反陈述）"]
+    if aud in ("审判人员", "办案人员", "对手"):
+        human.append("5 对抗程序中不作不利自认（调解、和解所用的图另说）")
+    if aud in ("审判人员", "办案人员", "客户"):
+        human.append("7 不利的法律依据不回避")
+    if aud == "社会大众":
+        human.append("8 公开评论遵守执业规范对案件评论的限制")
+    if aud in DESENS:
+        human.append("6 简称、地址、职务、照片里的字已脱敏")
+    na = "9、13、14、15 本次不出示意图、位置图、证据图像，不涉及" if not ({"V1"} & set(want)) else \
+         "13 本次不在证据图像上标注；9、14、15 若 V1 重画的是示意图，请标明性质与视角"
+    return dict(machine=machine, human=human, na=na)
 
 
 def plan_text(pl):
@@ -744,6 +775,12 @@ def plan_text(pl):
         out.append("  材料类型是模型建议的，请您一并确认（同意方案即视为确认；要改请说哪份改成什么）：")
         for m in pl["kinds_to_confirm"]:
             out.append(f"    {m['d']}《{m['name']}》：{cn.get(m['kind'], m['kind'])}")
+    rl = pl.get("redlines")
+    if rl:
+        out.append("  红线（附件一；红线不过不交付，第九十六条）：")
+        out.append("    程序查：" + "；".join(rl["machine"]))
+        out.append("    请您判断（同意方案即视为您已确认）：" + "；".join(rl["human"]))
+        out.append("    " + rl["na"])
     if pl["omit"]:
         out.append(f"  没上图的（取舍清单，共 {len(pl['omit'])} 条，第四十八条）：")
         for o in pl["omit"]:
@@ -793,6 +830,11 @@ def render(case, st):
     out = os.path.join(_dir(case), "out"); os.makedirs(out, exist_ok=True)
     bp = os.path.join(_dir(case), "base.json")
     B = base_of(st); B["decisions"] = st.get("decisions", [])
+    dmap = None
+    if (st["coords"].get("受众") or {}).get("value") in DESENS:
+        import desens
+        B, dmap = desens.apply(B)                       # 出图用脱敏后的底稿；全真的底稿另存，不进 out
+        st["desens_n"] = len(set(dmap.values()))
     json.dump(B, open(bp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     def sh(cmd, cwd=None):
         r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -852,6 +894,12 @@ def render(case, st):
             st["crosscheck"] = "没有出成的图，未核"
         else:
             st["crosscheck"] = "未通过：" + ((o5.strip().splitlines() or ["（无输出）"])[-1])[:200]
+    if dmap is not None:
+        import desens
+        hits = desens.scan(out, dmap)
+        led.append(dict(m="脱敏", name="脱敏核对（红线 6）", ok=not hits, files="",
+                        note=(f"产物里还有 {len(hits)} 处原名或号码：" + "；".join(f"{f}「{k}」" for f, k in hits[:5]) + "。不交付，请先处理")
+                             if hits else f"{st.get('desens_n', 0)} 个主体已换成代称，产物里查不到原名、案号、证件号、手机号；简称、地址、照片里的字请您过目"))
     st["ledger"] = led
     # 出图与核对之后再写一次底稿，把这一次的台账与核对结论记进 qc（功能 1-11）
     json.dump(base_of(st), open(bp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -882,7 +930,7 @@ def change_of(st, text):
     return None
 
 
-ONE_ANSWER = {"Q1", "Q2", "Q3", "P", "R1", "B1", "V1", "K", "S"}   # 一问一答的坐标与决定；OK、MAT、FIX、D-* 是同一处可反复答的
+ONE_ANSWER = {"Q1", "Q2", "Q3", "P", "R1", "R2", "B1", "V1", "K", "S"}   # 一问一答的坐标与决定；OK、MAT、FIX、D-* 是同一处可反复答的
 
 
 def do_said(case, q, text, amend=False):
@@ -895,7 +943,7 @@ def do_said(case, q, text, amend=False):
     # 记的不是引擎正在等的那一问时，照收并说清引擎还在等哪一问、该怎么记
     t_ = next_task(st)
     want = t_.get("ask") if t_.get("who") == "律师" else None
-    known = {"Q1", "Q2", "Q3", "P", "MAT", "R1", "B1", "FIX", "V1", "K", "S", "OK"}
+    known = {"Q1", "Q2", "Q3", "P", "MAT", "R1", "R2", "B1", "FIX", "V1", "K", "S", "OK"}
     if q not in known and not q.startswith("D-"):
         raise SystemExit(f"没有记下：没有 {q} 这一问。" + (f"引擎现在等律师答的是 {want}：nlv.py said 案件目录 {want} \"律师原话\"" if want else "跑 nlv.py next 看下一步"))
     if want and q != want and q in ONE_ANSWER and not st["said"].get(q) and not amend:
@@ -1016,6 +1064,19 @@ def do_said(case, q, text, amend=False):
             raise SystemExit("现在没有停下的批次")
         st.pop("blocked"); st["retry"] = {}
         save(case, st); meter(case, "said", q=q, ok=True)
+        return st
+    if q == "R2":
+        if re.search(r"还没|没有取得|未取得|不同意|没同意", text):
+            st["desens_blocked"] = ("客户还没同意，这张给案件以外的人看的图先不做（第十五条第三项）。取得客户同意后请说「客户已同意」；"
+                                    "也可以改给别的受众看，请说「受众改成……」")
+            st["said"].setdefault("R2", []).append(dict(t=now(), text=text))
+        elif re.search(r"受众改成|改给", text):
+            st.pop("desens_blocked", None); st["coords"].pop("受众", None); st["coords"].pop("目标", None)
+            st["pending"]["Q1"] = "那这张图给谁看？"
+        else:
+            st.pop("desens_blocked", None)
+            st["said"]["脱敏确认"] = [dict(t=now(), text=text)]
+        save(case, st); meter(case, "said", q=q, ok="脱敏确认" in st["said"])
         return st
     if q == "R1":
         if any(w in text for w in ["不", "算了", "不要"]) and not any(w in text for w in ["确认", "要做", "可以"]):

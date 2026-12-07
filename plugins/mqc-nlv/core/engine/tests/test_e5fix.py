@@ -260,5 +260,25 @@ c = tempfile.mkdtemp(); run("init", c, "--title", "测试"); run("said", c, "Q1"
 run("said", c, "Q2", "再审审查期间、听证前")
 expect(st(c)["coords"].get("时间", {}).get("value") == "庭前", "「听证前」认作庭前", st(c)["coords"].get("时间"))
 
+# 19 给同行看（会诊）：出图用脱敏后的底稿，产物里查不到原名；方案列红线清单（附件一、第九十六条、第一百零一条第三项）
+c = tempfile.mkdtemp(); r_ = sim(c, SIM_Q1="给同行会诊看", SIM_Q2="开庭前")
+s_ = st(c); led = {x["m"]: x for x in s_.get("ledger") or []}
+names = [e["name"] for e in s_["elements"] if e.get("type") == "主体"]
+outd = os.path.join(c, ".nlv", "out")
+blob = "".join(open(os.path.join(a, f), encoding="utf-8", errors="ignore").read() for a, _, fs in os.walk(outd) for f in fs if f.endswith((".svg", ".json", ".html")))
+expect(s_["coords"]["受众"]["value"] == "同行" and "脱敏确认" in s_["said"], "前提：受众是同行，律师答了客户已同意", s_["coords"].get("受众"))
+expect(led.get("脱敏", {}).get("ok") and not any(n in blob for n in names) and "自然人A" in blob, "产物里没有原名，换成了代称；台账记脱敏核对通过", (led.get("脱敏"), [n for n in names if n in blob]))
+expect(led.get("V2", {}).get("ok") and s_.get("crosscheck", "").startswith("全部回到") or s_.get("crosscheck", "").startswith("已出的图"), "脱敏后照常出图、同一编号核对通过", (led, s_.get("crosscheck")))
+base = json.load(open(os.path.join(c, ".nlv", "base.json"), encoding="utf-8"))
+expect(any(n in json.dumps(base, ensure_ascii=False) for n in names), "底稿本身全真（不脱敏，第三十二条）", "")
+expect("红线（附件一" in r_.stdout and "请您判断" in r_.stdout and "6 脱敏" in r_.stdout, "方案列红线清单：程序查的、请律师判断的", r_.stdout[-600:])
+import importlib.util as _iu
+_sp = _iu.spec_from_file_location("desens", os.path.join(HERE, "..", "..", "scripts", "desens.py")); D = _iu.module_from_spec(_sp); _sp.loader.exec_module(D)
+_case, _idn, _tel = "（20" + "23）京0105民" + "初12345号", "1101011990" + "01011234", "138" + "0013" + "8000"   # 拼起来，免得仓库的脱敏扫描把测试样本当真
+_t = D.sub_text(f"{_case}，身份证{_idn}，电话{_tel}", {})
+expect("12345" not in _t and _idn not in _t and _tel not in _t, "案号、身份证号、手机号换成〔已脱敏〕", _t)
+_d = tempfile.mkdtemp(); open(os.path.join(_d, "x.svg"), "w", encoding="utf-8").write("<text>张三</text>")
+expect(D.scan(_d, {"张三": "自然人A"}) == [("x.svg", "张三")], "产物里漏了原名：查得出", D.scan(_d, {"张三": "自然人A"}))
+
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)
