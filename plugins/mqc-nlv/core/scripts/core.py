@@ -42,12 +42,19 @@ def amount_view(recs):
     apart = any(not (sets[i] & sets[j]) for i in range(len(sets)) for j in range(i + 1, len(sets)))
     typo = any(_one_digit_off(a, b) for i, a in enumerate(vals) for b in vals[i + 1:])
     import itertools
-    tot = [v for v in vals if any(abs(sum(c) - v) < 0.005 for k in range(2, min(5, len(vals))) for c in itertools.combinations([u for u in vals if u != v], k))]
+    tot, parts = [], set()
+    for v in vals:
+        for k in range(2, min(6, len(vals))):
+            for c in itertools.combinations([u for u in vals if u != v], k):
+                if abs(sum(c) - v) < 0.005:
+                    tot.append(v); parts.update(c)
+    tot = sorted(set(tot))
     # 同一份材料不同的行写了不同的金额、又不是合计与分项（合同里写 50 万、另一条写 45 万）：保守起见仍算不一。
-    # 分项只认同一句（同一行）里并列的几项，或一条合计和它的分项
+    # 分项只认：同一句（同一行）里并列的几项；一条合计和加起来等于它的几项；表格（一行表格成一行，单元格用「｜」隔开）里各行的数
+    # （V0 复杂材料实测第 2 轮：债权明细表、付款登记表每笔一行，被当成同一份材料两处金额不同）
     lines = {}
     for r in rs:
-        if r["amt"] not in tot:
+        if r["amt"] not in tot and r["amt"] not in parts and "｜" not in (r.get("q") or ""):
             lines.setdefault((r.get("d"), r.get("ln")), set()).add(r["amt"])
     spread = False
     for d in by:
