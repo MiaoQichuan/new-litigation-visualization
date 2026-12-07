@@ -235,6 +235,17 @@ def read_pdf(path):
             f"《{os.path.basename(path)}》{len(pages)} 页只抽出 {sum(cjk)} 个汉字，"
             f"是扫描件或照片，没有可用的文字层。请走读图流程：\n"
             f"  {_py('read_image.py')} probe \"{path}\"")
+    # 文字层有，但是乱码（2026-12-07，V0 复杂材料实测：一份判决书 PDF 的字体缺编码对照表，pypdf 把每个汉字的
+    # 两个字节各当成一个西文字符吐出来，「中华人民共和国」成了「N-SNNºl…」，夹着大量控制字符；
+    # 汉字数却过了上面的门槛，乱码被当成原文收下）。正常的中英文文字层几乎没有控制字符，
+    # 乱码里控制字符成片出现：超过千分之五就拒，宁可停下，不把乱码当原文。
+    body = "".join(pages)
+    ctrl = len(re.findall(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", body))
+    if ctrl > 0.005 * max(1, len(re.sub(r"\s", "", body))):
+        raise PdfTextUnavailable(
+            f"《{os.path.basename(path)}》的文字层是乱码（字体缺少编码对照表，抽出来的不是原文，{engine} 抽取）。"
+            f"不能当原文用。请换一份 Word 或另存的 PDF；或者装上 PyMuPDF（pip install pymupdf）再试；"
+            f"都不行就走读图流程：\n  {_py('read_image.py')} probe \"{path}\"")
     read_pdf.last_engine = engine
     read_pdf.last_pages = len(pages)
     return "\n".join(pages)
