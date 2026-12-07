@@ -271,6 +271,7 @@ expect(led.get("脱敏", {}).get("ok") and not any(n in blob for n in names) and
 expect(led.get("V2", {}).get("ok") and s_.get("crosscheck", "").startswith("全部回到") or s_.get("crosscheck", "").startswith("已出的图"), "脱敏后照常出图、同一编号核对通过", (led, s_.get("crosscheck")))
 base = json.load(open(os.path.join(c, ".nlv", "base.json"), encoding="utf-8"))
 expect(any(n in json.dumps(base, ensure_ascii=False) for n in names), "底稿本身全真（不脱敏，第三十二条）", "")
+expect("说明图，不是证据" in open(os.path.join(outd, "v2.svg"), encoding="utf-8").read(), "时间轴图下标明「说明图，不是证据」（第六十条）", "")
 expect("红线（附件一" in r_.stdout and "请您判断" in r_.stdout and "6 脱敏" in r_.stdout, "方案列红线清单：程序查的、请律师判断的", r_.stdout[-600:])
 import importlib.util as _iu
 _sp = _iu.spec_from_file_location("desens", os.path.join(HERE, "..", "..", "scripts", "desens.py")); D = _iu.module_from_spec(_sp); _sp.loader.exec_module(D)
