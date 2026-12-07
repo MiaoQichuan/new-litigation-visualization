@@ -321,5 +321,23 @@ expect("不见了" in o2 and "F02" in o2 and "dropped" in o2, "被退回后把�
 rc3, o3 = _sub({"elements": [_e1], "dropped": {"F02": "测试：确实不算一件事"}})
 _ch = [x for x in json.load(open(os.path.join(c3, ".nlv", "state.json"), encoding="utf-8")).get("dropped") or []]
 expect(_ch and _ch[0]["id"] == "F02" and "不见了" not in o3, "写进 dropped 说明理由：放行，并留痕", (o3[-200:], _ch))
+# 24（精修第 2 轮）同一份材料两行、日期金额都不同：疑似几件事并成一件，退回要拆；同一件事不同材料的说法照收
+c4 = tempfile.mkdtemp(); run("init", c4, "--pack", "lending", "--title", "测试")
+for q_, a_ in (("Q1", "一审法官"), ("Q2", "开庭前"), ("Q3", "x"), ("P", "代理原告张三")):
+    run("said", c4, q_, a_)
+_md4 = tempfile.mkdtemp(); _mf4 = os.path.join(_md4, "流水.txt")
+open(_mf4, "w", encoding="utf-8").write("2023-10-08 转出 50,000.00\n2024-03-12 转出 100,000.00\n")
+run("add", c4, _mf4, "--as", "书证"); run("next", c4)
+_bad4 = os.path.join(_md4, "b.json"); json.dump({"elements": [{"id": "F01", "type": "事实", "text": "两次转出", "title": "转出款项", "state": "已发生", "recs": [
+    {"d": "L-01", "ln": 0, "q": "2023-10-08 转出 50,000.00", "p": "day", "s": "2023-10-08", "raw": "2023-10-08", "amt": 50000},
+    {"d": "L-01", "ln": 1, "q": "2024-03-12 转出 100,000.00", "p": "day", "s": "2024-03-12", "raw": "2024-03-12", "amt": 100000}]}]}, open(_bad4, "w", encoding="utf-8"), ensure_ascii=False)
+rc, o4 = run("submit", c4, _bad4)
+expect(rc != 0 and "像是几件事并成了一件" in o4, "同一份材料两行、日期金额都不同：退回，请拆成几件事", o4[-300:])
+_ok4 = os.path.join(_md4, "g.json"); json.dump({"elements": [
+    {"id": "F01", "type": "事实", "text": "转出五万元", "title": "转出五万元", "state": "已发生", "recs": [{"d": "L-01", "ln": 0, "q": "2023-10-08 转出 50,000.00", "p": "day", "s": "2023-10-08", "raw": "2023-10-08", "amt": 50000}]},
+    {"id": "F02", "type": "事实", "text": "转出十万元", "title": "转出十万元", "state": "已发生", "recs": [{"d": "L-01", "ln": 1, "q": "2024-03-12 转出 100,000.00", "p": "day", "s": "2024-03-12", "raw": "2024-03-12", "amt": 100000}]}],
+    "dropped": {}}, open(_ok4, "w", encoding="utf-8"), ensure_ascii=False)
+rc, o5 = run("submit", c4, _ok4)
+expect(rc == 0, "拆成两件再交：收下", o5[-300:])
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)

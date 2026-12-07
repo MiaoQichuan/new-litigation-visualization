@@ -523,6 +523,18 @@ def do_submit(case, path):
                              fix='照退回意见改了交回；确实不该算一件事的，写进 "dropped": {"编号": "为什么不算"}'))
     elif got.get("dropped"):
         st.setdefault("dropped", []).extend(dict(batch=b["key"], id=k, why=v) for k, v in got["dropped"].items())
+    # 疑似几件事并成一件（精修第 2 轮 12-07）：同一份材料里两行各有到日的日期和金额，日期、金额都不同——
+    # 多半是几笔付款、付款与开票被并成一件（借贷案「两次还款」、0025「三笔付款」「付款与开票」）；当天全部底稿离线查过：4 处全是，误报 0
+    for i, e in enumerate(els):
+        if e.get("type") != "事实":
+            continue
+        rs = [r for r in e.get("recs") or [] if r.get("p") == "day" and r.get("s") and isinstance(r.get("amt"), (int, float))]
+        two = next(((a_, b_) for x_, a_ in enumerate(rs) for b_ in rs[x_ + 1:] if a_.get("d") == b_.get("d") and a_.get("ln") != b_.get("ln")
+                    and a_["s"] != b_["s"] and a_["amt"] != b_["amt"]), None)
+        if two:
+            problems.append(dict(path=f"elements[{i}].recs", rule="疑似几件事",
+                                 msg=f"{e.get('id')} 在 {two[0]['d']} 里有两条记载，日期（{two[0]['s']}、{two[1]['s']}）和金额（{two[0]['amt']:g}、{two[1]['amt']:g}）都不同，像是几件事并成了一件",
+                                 fix="拆成几件事，各记各的日期与金额；同一件事的不同说法（如借条写 3 月 1 日、回单写 3 月 3 日）才放进一件"))
     # 只许引这一批给的几行（R0 A1：不读别的材料）
     for i, e in enumerate(els):
         for j, r in enumerate(e.get("recs") or []):
