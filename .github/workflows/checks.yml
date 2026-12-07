@@ -158,6 +158,8 @@ jobs:
       # 改一处只动一处（2026-12-06）：加主体其余不挪、原有走线不变、--relayout 整图重排。
       - name: Run regression · mqc-legal-relation-master (keep layout)
         run: python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/keep_layout.py
+      - name: V3 图的性质注（第六十条）
+        run: python plugins/mqc-nlv/skills/mqc-legal-relation-master/tests/nature_note_checks.py
 
       # 律所风格（2026-12-06）：V2、V3 只换重音色，判据照过，导出物跟着换，该拦的拦住。
       - name: Run regression · firm style (V2 + V3)

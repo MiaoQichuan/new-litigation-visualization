@@ -522,6 +522,9 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
     if tw > W - 60:
         W = int(tw + 120)
     CX = W // 2
+    note = cf.get("nature_note")         # 图的性质（规范第五十九、六十条）；调用方给了才画，不给则产物与原来逐字节相同
+    if note:
+        H += 28
     head = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
             f'viewBox="0 0 {W} {H}" font-family="{FONT_STACK}">',
             f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>',
@@ -538,6 +541,9 @@ def render_svg(cf, nodes, edges, hot_n, hot_e, L, path):
     if cf.get("subtitle"):
         head.append(f'<text x="{CX}" y="86" font-size="{FS_SUB}" fill="{MUTED}" '
                     f'text-anchor="middle">{esc(cf["subtitle"])}</text>')
+    if note:
+        O.append(f'<text data-role="nature-note" x="{W - 40}" y="{H - 16}" font-size="{FS_SUB}" fill="{MUTED}" '
+                 f'text-anchor="end">{esc(note)}</text>')
     open(path, "w", encoding="utf-8").write("\n".join(head + O) + "\n</svg>")
     return problems
 
