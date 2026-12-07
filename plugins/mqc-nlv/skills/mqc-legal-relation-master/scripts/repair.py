@@ -22,7 +22,9 @@ import sys, os, importlib, time, itertools
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALT_TOPK = 4          # 第 4 档：每个网格取前 2×ALT_TOPK 个排法进池，池里按粗分精修前 3×ALT_TOPK 个
-ALT_BUDGET = 25.0     # 第 4 档最多花几秒（本机 9 个模块精修一个约 1 秒）
+# 第 4、6 档原来另有 25 秒的时限（ALT_BUDGET）。时限让结果取决于机器快慢：CI 机器忙时精修不到第几个排法就停，
+# 同一张图有时过 G21、有时不过（2026-12-07 PR #24 在 GBK 重跑一遍里红过；本机四个测试并跑时稳定复现）。
+# 两档精修的个数本来就有上限（3×ALT_TOPK 个与 ENUM_TOP 个，各试两种走线），去掉时限，结果只由输入决定
 
 
 ENUM_MAX = 400000     # 第 6 档：排法总数不超过这个才穷举（9 个模块放 3×3 共 36 万种，粗分本机约 4 秒）
@@ -149,8 +151,6 @@ def tiers(nodes, edges, L):
             pool.sort(key=lambda x: x[0])
             t0 = time.time()
             for c, gg, a in pool[:ALT_TOPK * 3]:
-                if time.time() - t0 > ALT_BUDGET:
-                    break
                 for share in (False, True):
                     old = _flags(optimize, share, True)
                     try:
@@ -197,8 +197,6 @@ def tiers(nodes, edges, L):
                     break
             t0 = time.time()
             for a in picked:
-                if time.time() - t0 > ALT_BUDGET:
-                    break
                 for share in (False, True):
                     old = _flags(optimize, share, True)
                     try:
