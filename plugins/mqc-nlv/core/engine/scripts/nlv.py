@@ -783,9 +783,14 @@ def plan_text(pl):
         out.append("    请您判断（同意方案即视为您已确认）：" + "；".join(rl["human"]))
         out.append("    " + rl["na"])
     if pl["omit"]:
-        out.append(f"  没上图的（取舍清单，共 {len(pl['omit'])} 条，第四十八条）：")
+        # 按理由归并：同一理由的编号列在一行（V0 终验：0025 一案 125 条逐条列，被测模型转给律师时自行缩成一句，律师是看着缩略稿同意的）
+        out.append(f"  没上图的（取舍清单，共 {len(pl['omit'])} 条，第四十八条；逐条见案件目录 .nlv/out/取舍清单.json）：")
+        groups = {}
         for o in pl["omit"]:
-            out.append(f"    {o['module']} {o['id']}：{o['why']}")
+            why = re.sub(r"「[^」]*」", "", re.sub(r"[A-Z]*F\d+|\d{4}-\d{2}-\d{2}", "…", o["why"]))
+            groups.setdefault((o["module"], why), []).append(o["id"])
+        for (mod, why), ids in groups.items():
+            out.append(f"    {mod} {('、'.join(ids[:12]) + (f' 等 {len(ids)} 条' if len(ids) > 12 else ''))}：{why}")
     return "\n".join(out)
 
 
@@ -855,7 +860,9 @@ def render(case, st):
             led.append(dict(m="V3", name="法律关系图", ok=r3 == 0, files="v3/",
                             note=(want["V3"]["note"] + ("；判据未过：" + "、".join(fails) if fails else "")).strip("；")))
         r4, o4 = sh([sys.executable, f"{SK}/mqc-chronicle-master/scripts/pipeline.py", "v4-casefile.json", "v4-sources.json", "v4"], cwd=out)
-        led.append(dict(m="V4", name="大事记简表", ok=r4 == 0, files="v4/", note="" if r4 == 0 else o4.strip()[-150:]))
+        _f4 = list(dict.fromkeys(re.findall(r"FAIL\s+([A-Z]+\d+)\s+([^\n]+)", o4)))
+        led.append(dict(m="V4", name="大事记简表", ok=r4 == 0, files="v4/", note="" if r4 == 0 else
+                        (("自检未过：" + "；".join(f"{k} {v.strip()}" for k, v in _f4[:4])) if _f4 else o4.strip()[-150:])))
         st["v4_report"] = "" if r4 == 0 else o4
         if "V6" in want or "V8" in want or "V1" in want:
             sh([sys.executable, os.path.join(V0, "project_more.py"), bp, out, *[m for m in ("V6", "V8", "V1") if m in want]])

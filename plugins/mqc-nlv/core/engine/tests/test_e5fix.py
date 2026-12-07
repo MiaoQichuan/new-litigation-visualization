@@ -280,5 +280,11 @@ expect("12345" not in _t and _idn not in _t and _tel not in _t, "案号、身份
 _d = tempfile.mkdtemp(); open(os.path.join(_d, "x.svg"), "w", encoding="utf-8").write("<text>张三</text>")
 expect(D.scan(_d, {"张三": "自然人A"}) == [("x.svg", "张三")], "产物里漏了原名：查得出", D.scan(_d, {"张三": "自然人A"}))
 
+# 20（V0 终验）取舍清单按理由归并：上百条不再逐条列进方案（被测模型转给律师时会自行缩略）；V4 自检不过时台账写明哪条判据
+_pl = dict(coords={"受众": "客户"}, target=None, charts=[], omit=[dict(module="V2", id=f"F{i:02d}", why="没有到日的日期") for i in range(1, 41)]
+           + [dict(module="V4", id=f"F{i:02d}", why=f"事项名「第{i}件」里没有动词表的词") for i in range(41, 61)], focus=None, fp="x")
+_t = N.plan_text(_pl)
+expect(len(_t.splitlines()) < 12 and "共 60 条" in _t and "等 40 条" in _t and "等 20 条" in _t and "取舍清单.json" in _t,
+       "取舍清单按理由归并，方案不逐条列上百行，指明逐条清单在哪", _t)
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)
