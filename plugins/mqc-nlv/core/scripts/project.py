@@ -63,10 +63,12 @@ for f in undated:
                         "time": {"certainty": "order", "origin": "extracted", "kind": "occur", "raw": "日期不详", "anchor": f["order_after"], "date_text": "日期不详"},
                         "head": f.get("title") or f["text"], **({"emphasis": True} if f["id"] in FOCUS else {})})
     v2ids[f["id"]] = [f["id"]]
+NATURE = "说明图，不是证据"   # 规范第五十九、六十条：时间轴、关系图是说明图，图上标明性质（V2、V3 画在图下右侧）
 v2 = {"schema_version": 2, "diagram_type": "timeline", "title_text": B["meta"]["title"] + " · 时间轴", "layout": "vertical_single_column",
       "medium": "a4_portrait", "axis": {"mode": "equidistant", "unit": "year"}, "source_block": B["meta"]["title"], "events": evs, "stipulated": [],
       "provenance": {"text_policy": "verbatim-condensed", "source_block": B["meta"]["title"], "normalize": {"page_marker": 0, "form_feed": 0, "soft_break": 0}, "sentences": 0, "note": "nlv-base/0 投影"},
-      "checkpoint": {"confirmed": True, "extraction_confirmed": True, "emphasis_source": "user"}, **({"style": B["style"]} if B.get("style") in ("奇川风", "歸藏风") else {})}
+      "checkpoint": {"confirmed": True, "extraction_confirmed": True, "emphasis_source": "user"}, **({"style": B["style"]} if B.get("style") in ("奇川风", "歸藏风") else {}),
+      "nature_note": NATURE}
 json.dump(v2, open(f"{O}/v2-map.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 for t_ in (e for e in B["elements"] if e["type"] == "期限"):
     omit.append({"id": t_["id"], "module": "V2", "why": f"期限（{t_.get('basis', '')}，{t_.get('due', '')} 届满），不是已发生的事，不上时间轴；进到期台账（第九十三条）"})
@@ -89,12 +91,14 @@ st3 = B.get("style") if B.get("style") in ("奇川风", "白描", "歸藏风") e
 json.dump({"style": st3, "emphasis": {"nodes": hn, "edges": he} if st3 == "奇川风" else {"nodes": [], "edges": []},
            "label": "律师指定" if (hn or he) else "无（律师未指定）"}, open(f"{O}/v3-choice.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump({"slug": "v0proto", "title": B["meta"]["title"] + " · 法律关系图", "sources": sorted({M[r["recs"][0]["d"]]["name"] for r in rels}),
-           "nodes": nodes, "edges": edges, "unsure": []}, open(f"{O}/v3-relations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+           "nodes": nodes, "edges": edges, "unsure": [], "nature_note": NATURE}, open(f"{O}/v3-relations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 # ---------- V4 ----------
 VERBS = json.load(open(os.path.join(os.environ.get("V4DIR", os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "skills", "mqc-chronicle-master"))), "references", "verbs.json"), encoding="utf-8"))["verbs"]
 v4f, unc, v4ids = [], [], {}
 for f in (e for e in B["elements"] if e["type"] == "事实"):
     if barred(f, "V4"): continue
+    if f.get("state", "已发生") != "已发生":       # 大事记列的是发生了什么；约定、推定、拟议、假设不列成已发生（第五十四条、红线 12），同 V2
+        omit.append({"id": f["id"], "module": "V4", "why": f"状态为{f['state']}，不作为已发生的事列入大事记（规范第五十四条）"}); continue
     r = pick(f)
     if r is None:
         omit.append({"id": f["id"], "module": "V4", "why": "日期记载不一，待律师裁决"}); continue

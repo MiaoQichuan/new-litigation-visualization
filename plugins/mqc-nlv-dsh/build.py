@@ -150,9 +150,12 @@ def build(out_dir, with_docx=True):
     shutil.copy2(os.path.join(REPO, "LICENSE"), os.path.join(stage, "LICENSE"))
 
     skills = []
+    # V0 规范引擎要调用底稿核心（plugins/mqc-nlv/core）与 V1—V8，插件包按技能逐个拷贝，暂时装不进去；
+    # 接进 DeepSeek Harness 留到第四步「全品类外壳」（各外壳调同一个核心）。在那之前插件包仍是八个画图技能
+    NOT_YET = {"mqc-spec-engine"}
     for name in sorted(os.listdir(SKILLS_SRC)):
         sk = os.path.join(SKILLS_SRC, name, "SKILL.md")
-        if not os.path.isfile(sk):
+        if not os.path.isfile(sk) or name in NOT_YET:
             continue
         fm = frontmatter(sk)
         if fm.get("name") != name:

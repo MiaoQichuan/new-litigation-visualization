@@ -53,6 +53,7 @@ tables and pages in Chinese. The method — the model reads, scripts compute —
 
 | | Module | Version | Answers | You give it | You get |
 | --- | --- | --- | --- | --- | --- |
+| | **V0** [Spec Engine](plugins/mqc-nlv/skills/mqc-spec-engine/) | v0.1.0 | How do I turn a stack of case papers into charts for a given reader, by the Specification? | Case materials (Word, PDF, Excel, text); the lawyer answers the three questions and which side they act for | A case base, a chart plan (with what was left out and the red-line checklist), V2–V8 charts with an ID cross-check |
 | <img src="assets/icons/v1.png" width="44" alt="V1"/> | **V1** [Litigation Visual Redraw](plugins/mqc-nlv/skills/mqc-litigation-visual-redraw/) | v1.1.0 | How do I make this chart fit for the court file? | An existing chart (hand-drawn, screenshot, AI-made) or a passage of text | SVG · PPTX; PNG · Visio · draw.io optional |
 | <img src="assets/icons/v2.png" width="44" alt="V2"/> | **V2** [Timeline Master](plugins/mqc-nlv/skills/mqc-timeline-master/) | v2.2.0 | What happened, and in what order? | Judgments, pleadings, contracts, bank records, chats (scans and photos too) | Timeline + trace index |
 | <img src="assets/icons/v3.png" width="44" alt="V3"/> | **V3** [Legal Relationship Master](plugins/mqc-nlv/skills/mqc-legal-relation-master/) | v1.0.0 | Who is bound to whom, over what, in which relationship? | A batch of case files | Relationship map + source index |
