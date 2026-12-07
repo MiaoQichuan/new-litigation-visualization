@@ -286,5 +286,9 @@ _pl = dict(coords={"受众": "客户"}, target=None, charts=[], omit=[dict(modul
 _t = N.plan_text(_pl)
 expect(len(_t.splitlines()) < 12 and "共 60 条" in _t and "等 40 条" in _t and "等 20 条" in _t and "取舍清单.json" in _t,
        "取舍清单按理由归并，方案不逐条列上百行，指明逐条清单在哪", _t)
+# 21（V0 复杂材料实测）按字数分批：识读稿一行几个字，不再按 40 行一批排出上百批；长行照旧至少 40 行一批
+_short = dict(materials=[dict(id="L-01", lines=["第几页"] * 400)]); _long = dict(materials=[dict(id="L-02", lines=["字" * 400] * 100)])
+expect(len(N.batches(_short)) == 2 and len(N.batches(_long)) == 3, "短行按字数并批（400 行 → 2 批），长行至少 40 行一批（100 行 → 3 批）",
+       (len(N.batches(_short)), len(N.batches(_long))))
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)
