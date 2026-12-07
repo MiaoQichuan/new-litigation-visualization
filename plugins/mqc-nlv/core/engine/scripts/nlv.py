@@ -320,6 +320,7 @@ def trail(st):
            for q, xs in (st.get("said") or {}).items() for x in xs]
     out += [dict(t=r.get("t"), kind="改事项名", of=r.get("id"), before=r.get("before"), after=r.get("after"))
             for r in st.get("retitles") or []]
+    out += [dict(t=None, kind="模型删去", batch=x.get("batch"), of=x.get("id"), why=x.get("why")) for x in st.get("dropped") or []]
     out += [dict(t=None, kind="修错前置", batch=m.get("batch"), of=m.get("path"), rule=m.get("rule"), before=m.get("before"), after=m.get("after"))
             for m in st.get("autofix") or [] if isinstance(m, dict)]
     if st.get("approval"):
@@ -513,6 +514,15 @@ def do_submit(case, path):
         n0_ = len(st["elements"]); els = fixed["elements"][n0_:]
         st.setdefault("autofix", []).extend(dict(batch=b["key"], **x) for x in flog if int(re.match(r"elements\[(\d+)\]", x["path"]).group(1)) >= n0_)
     problems = []
+    # 不许以删代改（精修 12-07：「拟议」被退回后，被测模型把四件事整条删掉再交，底稿就少了四件事，是「说少」）。
+    # 上次被退回的那份里有的事，这次不见了的，要么照退回意见改了交回，要么写进 dropped 说明为什么不算一件事
+    gone = [i for i in (st.get("rejected_ids") or {}).get(b["key"], []) if i not in {e.get("id") for e in els}
+            and i not in (got.get("dropped") or {}) and i not in {e["id"] for e in st["elements"]}]
+    if gone:
+        problems.append(dict(path="elements", msg=f"上次退回的那份里有 {'、'.join(gone)}，这次不见了。退回是要改，不是删",
+                             fix='照退回意见改了交回；确实不该算一件事的，写进 "dropped": {"编号": "为什么不算"}'))
+    elif got.get("dropped"):
+        st.setdefault("dropped", []).extend(dict(batch=b["key"], id=k, why=v) for k, v in got["dropped"].items())
     # 只许引这一批给的几行（R0 A1：不读别的材料）
     for i, e in enumerate(els):
         for j, r in enumerate(e.get("recs") or []):
@@ -561,7 +571,7 @@ def do_submit(case, path):
     if eng:
         raise SystemExit("引擎内部错误（不是模型的问题，不计退回）：" + "；".join(f"{x['path']} {x['msg']}" for x in eng[:3]))
     if problems:
-        return reject(case, st, b, problems, path)
+        return reject(case, st, b, problems, path, ids=[e.get("id") for e in els if e.get("id")])
     # 补的记载如果引错，报在已有元素的位置上：落在 add_recs 涉及的元素上的错，也算这一批的
     st["elements"] = merged; st["inferences"] = st2["inferences"]; st["links"] = st2["links"]
     st["elements"].extend(els); st["done"].append(b["key"]); st["retry"].pop(b["key"], None)
@@ -582,9 +592,11 @@ def keep_rejected(case, b, n, path, problems):
               open(os.path.join(d, stem + "-问题.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
-def reject(case, st, b, problems, path=None):
+def reject(case, st, b, problems, path=None, ids=None):
     n = st["retry"].get(b["key"], 0) + 1
     st["retry"][b["key"]] = n
+    if ids:      # 记下被退回那份里有哪些事，下一次交回时核对有没有被删（不许以删代改）
+        st.setdefault("rejected_ids", {})[b["key"]] = sorted(set(st.get("rejected_ids", {}).get(b["key"], [])) | set(ids))
     if path:
         keep_rejected(case, b, n, path, problems)
     if n >= MAX_RETRY:

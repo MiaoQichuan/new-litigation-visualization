@@ -304,5 +304,22 @@ _pj = [f for f in _fs if f.endswith("-问题.json")]
 _ok = len(_fs) == 2 and _pj and json.load(open(os.path.join(_rd2, _pj[0]), encoding="utf-8"))[0].get("path")
 expect(_ok and open(os.path.join(_rd2, [f for f in _fs if not f.endswith("-问题.json")][0]), encoding="utf-8").read() == open(_bad, encoding="utf-8").read(),
        "被退回的那份原样留档，问题清单带路径", _fs)
+# 23（精修 12-07）不许以删代改：被退回那份里有的事，再交时不见了要退回；写进 dropped 说明理由的放行并留痕
+c3 = tempfile.mkdtemp(); run("init", c3, "--pack", "lending", "--title", "测试")
+for q_, a_ in (("Q1", "一审法官"), ("Q2", "开庭前"), ("Q3", "x"), ("P", "代理原告张三")):
+    run("said", c3, q_, a_)
+_md3 = tempfile.mkdtemp(); _mf3 = os.path.join(_md3, "借条.txt")
+open(_mf3, "w", encoding="utf-8").write("今借到张三人民币伍拾万元整。\n借款人李四承诺按月付息。\n")
+run("add", c3, _mf3, "--as", "书证"); run("next", c3)
+def _sub(obj):
+    f_ = os.path.join(_md3, "x.json"); json.dump(obj, open(f_, "w", encoding="utf-8"), ensure_ascii=False); return run("submit", c3, f_)
+_e1 = {"id": "F01", "type": "事实", "text": "借到五十万元", "title": "借到五十万元", "state": "已发生", "recs": [{"d": "L-01", "ln": 0, "q": "今借到张三人民币伍拾万元整"}]}
+_e2 = {"id": "F02", "type": "事实", "text": "承诺按月付息", "title": "承诺按月付息", "state": "拟议", "recs": [{"d": "L-01", "ln": 1, "q": "借款人李四承诺按月付息"}]}
+rc1, o1 = _sub({"elements": [_e1, _e2]})
+rc2, o2 = _sub({"elements": [_e1]})
+expect("不见了" in o2 and "F02" in o2 and "dropped" in o2, "被退回后把那件事删掉再交：退回，说清是要改不是删", o2[-300:])
+rc3, o3 = _sub({"elements": [_e1], "dropped": {"F02": "测试：确实不算一件事"}})
+_ch = [x for x in json.load(open(os.path.join(c3, ".nlv", "state.json"), encoding="utf-8")).get("dropped") or []]
+expect(_ch and _ch[0]["id"] == "F02" and "不见了" not in o3, "写进 dropped 说明理由：放行，并留痕", (o3[-200:], _ch))
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)

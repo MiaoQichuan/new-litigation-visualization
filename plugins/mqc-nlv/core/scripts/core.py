@@ -276,7 +276,7 @@ def check(b, v8dir=DEFAULT_V8):
         if e.get("state") == "拟议":
             txt = (e.get("text") or "") + "".join(r.get("q", "") + "".join(r.get("qx") or []) for r in e.get("recs") or [])
             if not any(w in txt for w in COND):
-                add(errs, f"elements[{k}].state", "状态", f"{e['id']} 标为拟议，但正文和引语里没有条件词或状态词", "原文是已发生的就标已发生；确属拟议的，引语要带上原文的「拟」「将」「如」等词")
+                add(errs, f"elements[{k}].state", "状态", f"{e['id']} 标为拟议，但正文和引语里没有条件词或状态词", "按原文改状态（已发生、约定、推定、拟议、假设），或把带「拟」「将」「如」等词的那段放进引语；不要把这件事删掉")
     # 3d. 记载不一，待律师裁决（投影试验第三节第 2 条）
     decided = {d["of"] for d in b.get("decisions") or []}
     for k, e in enumerate(E):
