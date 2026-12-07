@@ -1114,7 +1114,7 @@ def main_render_guards():
                   encoding="utf-8").read()
     for _cmd30, _who30, _what30, _need30 in _pl0.STEPS:
         _name30 = _cmd30.split()[0]
-        if f'cmd == "{_name30}"' not in _src30:
+        if not re.search(r'cmd (?:== |in \([^)]*)"' + re.escape(_name30) + '"', _src30):   # cmd == "x" 或 cmd in ("x", "旧名")
             msgs.append(f"步骤表列了命令 {_name30}，但 pipeline 里没有派发它")
         if _need30:
             for _f30 in re.split(r"[+、]", _need30):
@@ -2145,7 +2145,7 @@ def main_render_guards():
         _src_cmd = "".join(
             open(os.path.join(SKILL, "scripts", _n), encoding="utf-8").read()
             for _n in ("pipeline.py", "read_image.py"))
-        for _c in sorted(set(re.findall(r"pipeline\.py (\w+)", _sk)
+        for _c in sorted(set(re.findall(r"pipeline\.py ([\w-]+)", _sk)
                              + re.findall(r"read_image\.py (\w+)", _sk))):
             if f'"{_c}"' not in _src_cmd and f"def stage_{_c}" not in _src_cmd:
                 msgs.append(f"SKILL.md 写着命令 {_c}，而脚本里没有它 —— "
@@ -5097,6 +5097,12 @@ def main():
     import subprocess as _sp
     _ec = _sp.run([sys.executable, os.path.join(HERE, "entail_checks.py")], capture_output=True, text=True,
                   encoding="utf-8", errors="replace")
+    _pg = _sp.run([sys.executable, os.path.join(HERE, "pdf_garble_checks.py")], capture_output=True, text=True,
+                  encoding="utf-8", errors="replace")
+    print("=== PDF 乱码文字层 ===")
+    print(_pg.stdout[-800:])
+    if _pg.returncode:
+        omit_msgs = list(omit_msgs) + ["PDF 乱码文字层没过（tests/pdf_garble_checks.py）"]
     print("=== 蕴含核对 ===")
     print(_ec.stdout[-1500:])
     if _ec.returncode:
