@@ -5,6 +5,7 @@
   3. 写了引语没写行号、引语（连同内容引语、日期原文）只在材料的同一行里出现：补行号；
   4. 写了行号没写定位：补「第 N 行」；
   （格式宽容，功能 2-3，12-06）
+  8. 只到年份的日期（p: year 或 s 只写四位年份）：按规矩改为 p: none，日期原文留在 raw；
   5. 日期写了 s、没写精度 p，日期原文 raw 换算出来正好是 s：按 raw 补 p（到日 day、到月 month）；没有 raw 的不补，不猜精度；
   6. 金额写成文字（"50万"、"480,000.00元"、"¥500,000"）：只含数字、千分位、小数点、万、元、¥ 的，按底稿的金额单位（meta.unit，默认元）换算成数；别的写法不动；
   7. 主体、主张的 by 应是数组，写成了一个字符串：包成数组。
@@ -78,6 +79,12 @@ def fix(b):
                     got = fix_date(v)
                     if got:
                         r[key] = got; log.append(dict(path=f"{p}.{key}", rule="日期写法", before=v, after=got))
+            # 8. 只到年份的日期（V0 验证第 2 轮：Sonnet 三次写 p: year、s: 2019，连退三次停下）。底稿的日期只到月、到日，
+            #    只有年份的照规矩写 p: none（不确定、不上日期轴），原文留在 raw，不丢
+            if r.get("p") == "year" or (isinstance(r.get("s"), str) and re.fullmatch(r"\d{4}", r["s"].strip())):
+                before = dict(p=r.get("p"), s=r.get("s"))
+                r["p"] = "none"; r.pop("s", None); r.pop("e", None)
+                log.append(dict(path=f"{p}.p", rule="只到年份按不确定", before=before, after=dict(p="none")))
             # 5. 按日期原文补精度
             if r.get("s") and not r.get("p") and r.get("raw") and fix_date(r["raw"]) == r["s"]:
                 r["p"] = "day" if len(r["s"]) == 10 else "month"

@@ -5099,6 +5099,12 @@ def main():
                   encoding="utf-8", errors="replace")
     _pg = _sp.run([sys.executable, os.path.join(HERE, "pdf_garble_checks.py")], capture_output=True, text=True,
                   encoding="utf-8", errors="replace")
+    _nn = _sp.run([sys.executable, os.path.join(HERE, "nature_note_checks.py")], capture_output=True, text=True,
+                  encoding="utf-8", errors="replace")
+    print("=== 图的性质注 ===")
+    print(_nn.stdout[-600:])
+    if _nn.returncode:
+        omit_msgs = list(omit_msgs) + ["图的性质注没过（tests/nature_note_checks.py）"]
     print("=== PDF 乱码文字层 ===")
     print(_pg.stdout[-800:])
     if _pg.returncode:

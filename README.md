@@ -50,6 +50,7 @@
 
 | | 模块 | 版本 | 回答什么问题 | 交给它什么 | 拿到什么 |
 | --- | --- | --- | --- | --- | --- |
+| | **V0** [规范引擎](plugins/mqc-nlv/skills/mqc-spec-engine/) | v0.1.0 | 一摞材料，怎样按规范做成给某个人看的图 | 案件材料（Word、PDF、Excel、文字稿）；律师回答三问与代理方 | 底稿、出图方案（含取舍清单与红线清单）、V2—V8 的图与同一编号核对 |
 | <img src="assets/icons/v1.png" width="44" alt="V1"/> | **V1** [诉讼可视化重画](plugins/mqc-nlv/skills/mqc-litigation-visual-redraw/) | v1.1.0 | 这张图怎么画得能进卷宗 | 一张已有的图（手绘、截图、AI 生成），或一段文字 | SVG · PPTX；PNG · Visio · drawio 可选 |
 | <img src="assets/icons/v2.png" width="44" alt="V2"/> | **V2** [时间轴大师](plugins/mqc-nlv/skills/mqc-timeline-master/) | v2.2.0 | 案件经过是怎样的 | 判决书、诉辩状、合同、流水、聊天记录（含扫描件、照片） | 时间轴 + 溯源索引 |
 | <img src="assets/icons/v3.png" width="44" alt="V3"/> | **V3** [法律关系图大师](plugins/mqc-nlv/skills/mqc-legal-relation-master/) | v1.0.0 | 谁与谁、就什么标的、成立何种关系 | 一批案件材料 | 关系图 + 出处索引 |

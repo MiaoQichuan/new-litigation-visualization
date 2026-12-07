@@ -292,7 +292,9 @@ if IN_REPO:
     icons = {n: png_size(os.path.join(REPO, 'assets', 'icons', n + '.png')) for n in ('v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'dsh')}
     ok('九枚图标都在，都是 192×192', all(v == (192, 192) for v in icons.values()), icons)
     dsh = open(os.path.join(REPO, 'plugins', 'mqc-nlv-dsh', 'build.py'), encoding='utf-8').read()
-    nskills = len([d for d in os.listdir(os.path.join(REPO, 'plugins', 'mqc-nlv', 'skills')) if os.path.exists(os.path.join(REPO, 'plugins', 'mqc-nlv', 'skills', d, 'SKILL.md'))])
+    # 打包脚本 NOT_YET 里列明暂不装进插件版的技能（V0 规范引擎要调底稿核心，留到第四步），不计入
+    _not_yet = set(re.findall(r'"([a-z0-9-]+)"', (re.search(r'NOT_YET\s*=\s*\{([^}]*)\}', dsh) or [None, ''])[1]))
+    nskills = len([d for d in os.listdir(os.path.join(REPO, 'plugins', 'mqc-nlv', 'skills')) if os.path.exists(os.path.join(REPO, 'plugins', 'mqc-nlv', 'skills', d, 'SKILL.md')) and d not in _not_yet])
     ok(f'插件版打包脚本要求的技能数与仓库里的技能数一致（{nskills}）', f'len(skills) != {nskills}' in dsh)
 
     # 首页里的链接与图片都要指向真实存在的文件（改首页、挪文件时最容易断）
