@@ -241,5 +241,19 @@ expect(rc != 0 and "没有 X9 这一问" in out and "said 案件目录 P" in out
 rc, out = run("said", c, "Q3", "原告张三")
 expect("引擎现在等律师答的是 P" in out and "said 案件目录 P" in out, "记到别的一问：照收，但说清引擎还在等 P", out)
 
+# 18（V0 复杂材料实测）非诉题包按争议建了案，律师答「谈判前」：说清像交易事务的时间、请律师确认；改成交易事务后按交易的时间重问
+c = tempfile.mkdtemp(); run("init", c, "--title", "测试")
+run("said", c, "Q1", "给客户管理层看")
+rc, out = run("said", c, "Q2", "谈判前"); rc, nx = run("next", c)
+expect("像是交易（非诉）事务的时间" in nx and "改成交易事务" in nx and st(c)["kind"] == "争议", "答了交易的时间：不猜，请律师确认案件类型", nx[-300:])
+rc, out = run("said", c, "Q2", "改成交易事务"); rc, nx = run("next", c)
+expect(st(c)["kind"] == "交易" and "谈判" in nx and "已改按交易事务" in nx, "律师说改成交易事务：改类型，按交易的时间重问", nx[-300:])
+rc, out = run("said", c, "Q2", "谈判前")
+expect(st(c)["coords"].get("时间", {}).get("value") == "谈判", "再答「谈判前」：认作谈判", st(c)["coords"].get("时间"))
+# 「听证前」认作庭前（再审审查的听证）
+c = tempfile.mkdtemp(); run("init", c, "--title", "测试"); run("said", c, "Q1", "给再审审查的法官看")
+run("said", c, "Q2", "再审审查期间、听证前")
+expect(st(c)["coords"].get("时间", {}).get("value") == "庭前", "「听证前」认作庭前", st(c)["coords"].get("时间"))
+
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)

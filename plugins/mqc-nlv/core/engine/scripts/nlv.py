@@ -56,7 +56,7 @@ AUD_WORDS = [("审判人员", ["法官", "审判", "合议庭", "法院", "仲�
              ("客户", ["客户", "委托人"]), ("咨询人", ["咨询人", "来咨询"]), ("同行", ["同行", "律师同行", "会诊"]),
              ("社会大众", ["公众", "大众", "社会", "公众号", "媒体"]), ("团队内部", ["团队", "同事", "内部", "助理"]),
              ("自己", ["自己", "我自己"]), ("审核机关", ["证监会", "交易所", "审核机关", "反垄断"])]
-TIME_WORDS = [("接受咨询", ["咨询"]), ("谈案", ["谈案"]), ("庭前", ["庭前", "开庭前", "起诉前", "起诉时", "立案"]),
+TIME_WORDS = [("接受咨询", ["咨询"]), ("谈案", ["谈案"]), ("庭前", ["庭前", "开庭前", "起诉前", "起诉时", "立案", "听证前"]),
               ("庭审时", ["庭审", "开庭时", "当庭", "庭上"]), ("庭后", ["庭后", "开庭后", "代理词"]),
               ("结案后", ["结案", "判决后", "判了"]), ("被评价后", ["评价"])]
 LEVEL_WORDS = [("再审", ["再审"]), ("二审", ["二审", "上诉"]), ("一审", ["一审"])]
@@ -969,10 +969,26 @@ def do_said(case, q, text):
             st["coords"][key] = dict(value=hits[0], source="律师原话", said=text)
             st["pending"].pop(q, None)
     elif key == "时间":
+        # 律师说这是交易（非诉）事务、或争议事务（V0 复杂材料实测：跨境投资的题包按争议建了案，律师答「谈判前」，
+        # 引擎只认争议的七段，一直重问）：改案件类型，时间重问
+        want_kind = "交易" if re.search(r"交易事务|非诉", text) else ("争议" if re.search(r"争议事务|诉讼案件", text) else None)
+        if want_kind and want_kind != st["kind"]:
+            st["kind"] = want_kind
+            st["coords"].pop(key, None); st["coords"].pop("目标", None)
+            st["pending"][q] = f"已改按{want_kind}事务。请再说一次什么时候看：{'、'.join(T.DISPUTE_TIMES if want_kind == '争议' else T.DEAL_TIMES)}"
+            save(case, st); meter(case, "said", q=q, ok=False, why=f"改成{want_kind}事务")
+            return st
         times = T.DISPUTE_TIMES if st["kind"] == "争议" else T.DEAL_TIMES
         hits = [h for h in dict.fromkeys(match(text, TIME_WORDS))] if st["kind"] == "争议" else \
                [t for t in times if t in text or t.split("、")[0] in text]
-        if len(hits) != 1:
+        other = [t for t in (T.DEAL_TIMES if st["kind"] == "争议" else T.DISPUTE_TIMES) if t.split("、")[0] in text]
+        if len(hits) != 1 and other:
+            # 说的是另一类事务的时间段：不猜，请律师确认案件类型（诉讼里也会谈判、调解，所以不自动改）
+            st["pending"][q] = (f"您说的「{text}」像是{'交易（非诉）' if st['kind'] == '争议' else '争议'}事务的时间（{'、'.join(other)}）。"
+                                f"本案现在按{st['kind']}事务建的。如果本案是{'交易（非诉）' if st['kind'] == '争议' else '争议'}事务，"
+                                f"请说「改成{'交易' if st['kind'] == '争议' else '争议'}事务」；不是的话，请从这几个里选一个：{'、'.join(times)}")
+            st["coords"].pop(key, None)
+        elif len(hits) != 1:
             st["pending"][q] = (f"您说的「{text}」我对不上时间" if not hits else f"您说的「{text}」可能是{'、'.join(hits)}") + \
                                f"。请从这几个里选一个：{'、'.join(times)}"
             st["coords"].pop(key, None)
