@@ -89,8 +89,8 @@ def v6(B, O, omit):
         rs = [r for r in f.get("recs") or [] if isinstance(r.get("amt"), (int, float))]
         if f["id"] in DEC:
             r = f["recs"][DEC[f["id"]]]; return r.get("amt") if isinstance(r.get("amt"), (int, float)) else None
-        vals = {r["amt"] for r in rs}
-        return vals.pop() if len(vals) == 1 else ("不一" if vals else None)
+        k_, v_ = core.amount_view(rs)
+        return "不一" if k_ == "不一" else v_
     facts = [e for e in B["elements"] if e["type"] == "事实" and e.get("state") == "已发生"]
     give = [f for f in facts if f.get("role") == "借款交付"]; back = [f for f in facts if f.get("role") == "还款"]
     bad = [f["id"] for f in give + back if amt(f) == "不一"]

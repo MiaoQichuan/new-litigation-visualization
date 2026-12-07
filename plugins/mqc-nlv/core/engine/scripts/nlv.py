@@ -562,13 +562,14 @@ def parse_focus(st, text):
 
 def conflicts(st):
     """记载不一：同一件事几条按日记载的日期不同（与 project.py 的判法一致），或几条记载的金额不同（与 core 3d2 一致）。"""
+    import core
     out = []
     for e in st["elements"]:
         if e.get("type") != "事实":
             continue
         opts = [(i, r) for i, r in enumerate(e.get("recs") or []) if r.get("p") == "day" and r.get("s")]
         am = [(i, r) for i, r in enumerate(e.get("recs") or []) if isinstance(r.get("amt"), (int, float))]
-        dd, da = len({r["s"] for _, r in opts}) > 1, len({r["amt"] for _, r in am}) > 1
+        dd, da = len({r["s"] for _, r in opts}) > 1, core.amount_view(e.get("recs"))[0] == "不一"   # 分项、合计不算不一（与 core 3d2 同一函数）
         if dd and da:
             # 日期、金额都不一：一并列出（E5 第 4 轮：原来先问日期就不问金额，借条 50 万与回单 48 万律师始终没被问到）。
             # 律师选的是哪一条记载，日期与金额随之一起定；「先不定」则两样都不替律师选

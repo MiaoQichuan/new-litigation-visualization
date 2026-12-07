@@ -14,6 +14,51 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_V8 = os.environ.get("NLV_V8", os.path.normpath(os.path.join(HERE, "..", "..", "skills", "mqc-fact-chronology-master")))
 COND = ("拟", "将", "如", "若", "待", "计划", "建议", "如果", "一旦", "届时")
 
+def _one_digit_off(a, b):
+    """两个金额像是笔误：位数相同，只差一位数字，或相邻两位颠倒（302956 / 302356，1675037 / 1675937）。"""
+    x, y = f"{a:.2f}", f"{b:.2f}"
+    if len(x) != len(y) or x == y:
+        return False
+    diff = [i for i in range(len(x)) if x[i] != y[i]]
+    return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1 and x[diff[0]] == y[diff[1]] and x[diff[1]] == y[diff[0]])
+
+
+def amount_view(recs):
+    """一件事几条记载的金额怎么看（V0 复杂材料实测：一句判决主文里的设计费、违约金、保理成本，一条合计和它的分项，
+    原来只要金额不同就算「记载不一」，一个案子问了律师 10 处，8 处其实是分项）。返回 (状态, 金额)：
+      ('无', None)　没有金额；('一', x)　只有一个金额；
+      ('不一', 金额表)　记载不一，交律师裁决：两份材料写的金额毫无交集（借条 50 万、回单 48 万），或两个金额只差一位数字、像笔误；
+      ('分项', 合计或 None)　同一份材料写了几个不同项目的金额，或一条合计和它的分项：不是记载不一，有合计就用合计。"""
+    rs = [r for r in recs or [] if isinstance(r.get("amt"), (int, float))]
+    vals = sorted({r["amt"] for r in rs})
+    if not vals:
+        return "无", None
+    if len(vals) == 1:
+        return "一", vals[0]
+    by = {}
+    for r in rs:
+        by.setdefault(r.get("d"), set()).add(r["amt"])
+    sets = list(by.values())
+    apart = any(not (sets[i] & sets[j]) for i in range(len(sets)) for j in range(i + 1, len(sets)))
+    typo = any(_one_digit_off(a, b) for i, a in enumerate(vals) for b in vals[i + 1:])
+    import itertools
+    tot = [v for v in vals if any(abs(sum(c) - v) < 0.005 for k in range(2, min(5, len(vals))) for c in itertools.combinations([u for u in vals if u != v], k))]
+    # 同一份材料不同的行写了不同的金额、又不是合计与分项（合同里写 50 万、另一条写 45 万）：保守起见仍算不一。
+    # 分项只认同一句（同一行）里并列的几项，或一条合计和它的分项
+    lines = {}
+    for r in rs:
+        if r["amt"] not in tot:
+            lines.setdefault((r.get("d"), r.get("ln")), set()).add(r["amt"])
+    spread = False
+    for d in by:
+        ls = [v for (dd, _), v in lines.items() if dd == d]
+        if len(set().union(*ls)) > 1 if ls else False:
+            spread = spread or not any(set().union(*ls) <= x for x in ls)
+    if apart or typo or spread:
+        return "不一", vals
+    return "分项", (tot[-1] if tot else None)
+
+
 def _v8(skill_dir):
     spec = importlib.util.spec_from_file_location("v8check", os.path.join(skill_dir, "scripts", "check_base.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
@@ -235,8 +280,8 @@ def check(b, v8dir=DEFAULT_V8):
     # 3d2. 金额记载不一（E5 两轮被测模型都指出、引擎没列：借条 50 万元，回单 48 万元）
     for k, e in enumerate(E):
         if e["type"] != "事实": continue
-        am = sorted({r["amt"] for r in e.get("recs") or [] if isinstance(r.get("amt"), (int, float))})
-        if len(am) > 1 and e["id"] not in decided:
+        kind_, am = amount_view(e.get("recs"))
+        if kind_ == "不一" and e["id"] not in decided:
             add(warns, f"elements[{k}].recs", "待裁决", f"{e['id']} 的金额记载不一：{'、'.join(f'{x:g}' for x in am)}", "请律师在 decisions 里选一条；未裁决前，算数的图（如金额瀑布图）不用这件事的金额（第四十八条、第五十三条）")
     # 3d3. 疑似同一笔被拆成几件事（E5 第 3 轮：借条 50 万、回单 48 万被抽成两件「借款交付」，引擎看不见记载不一）
     give = [e for e in E if e["type"] == "事实" and e.get("role") == "借款交付" and e.get("state") == "已发生"]
