@@ -5097,6 +5097,12 @@ def main():
     import subprocess as _sp
     _ec = _sp.run([sys.executable, os.path.join(HERE, "entail_checks.py")], capture_output=True, text=True,
                   encoding="utf-8", errors="replace")
+    _pg = _sp.run([sys.executable, os.path.join(HERE, "pdf_garble_checks.py")], capture_output=True, text=True,
+                  encoding="utf-8", errors="replace")
+    print("=== PDF 乱码文字层 ===")
+    print(_pg.stdout[-800:])
+    if _pg.returncode:
+        omit_msgs = list(omit_msgs) + ["PDF 乱码文字层没过（tests/pdf_garble_checks.py）"]
     print("=== 蕴含核对 ===")
     print(_ec.stdout[-1500:])
     if _ec.returncode:
