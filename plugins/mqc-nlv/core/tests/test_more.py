@@ -55,6 +55,16 @@ B5 = copy.deepcopy(B); B5["analysis"]["parts"][0]["claim_bases"][0]["elements"][
 e, _ = core.check(B5)
 expect(any(x["path"].endswith("facts_ref[0]") for x in e), "要件指向不存在的事实：报错到路径", e[:2])
 
+# 红线 12（第五十四条）：约定、推定的事不列进大事记，也不上时间轴，写进取舍清单
+_O = tempfile.mkdtemp(); _bp = os.path.join(_O, "base.json")
+json.dump(json.load(open(os.path.join(HERE, "..", "examples", "lending.nlv.json"), encoding="utf-8")), open(_bp, "w", encoding="utf-8"), ensure_ascii=False)
+sh([sys.executable, f"{SCR}/project.py", _bp, _O])
+_v4 = {f["fid"] for f in json.load(open(os.path.join(_O, "v4-casefile.json"), encoding="utf-8"))["facts"]}
+_om = json.load(open(os.path.join(_O, "取舍清单.json"), encoding="utf-8"))
+expect(not ({"LF04", "LF05", "LF07", "LF13"} & _v4) and any(o["id"] == "LF04" and o["module"] == "V4" and "第五十四条" in o["why"] for o in _om),
+       "约定的事（借期、利率、保证）不列进大事记，写进取舍清单", sorted(_v4))
+shutil.rmtree(_O, ignore_errors=True)
+
 # 金额记载不一与分项（V0 复杂材料实测：一句判决主文里的设计费、违约金、保理成本被当成记载不一，一个案子问了律师 10 处）
 R_ = lambda d, a, ln=1: dict(d=d, amt=a, ln=ln)
 AV = core.amount_view

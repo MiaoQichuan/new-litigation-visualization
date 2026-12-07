@@ -95,6 +95,8 @@ VERBS = json.load(open(os.path.join(os.environ.get("V4DIR", os.path.normpath(os.
 v4f, unc, v4ids = [], [], {}
 for f in (e for e in B["elements"] if e["type"] == "事实"):
     if barred(f, "V4"): continue
+    if f.get("state", "已发生") != "已发生":       # 大事记列的是发生了什么；约定、推定、拟议、假设不列成已发生（第五十四条、红线 12），同 V2
+        omit.append({"id": f["id"], "module": "V4", "why": f"状态为{f['state']}，不作为已发生的事列入大事记（规范第五十四条）"}); continue
     r = pick(f)
     if r is None:
         omit.append({"id": f["id"], "module": "V4", "why": "日期记载不一，待律师裁决"}); continue
