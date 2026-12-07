@@ -15,7 +15,7 @@
   nlv.py retitle 案件目录 F04 "新事项名"         出图被拦后改事项名（只改概括类文字），next 重出图
   nlv.py waiting 案件目录                        只读：引擎正在等律师答哪一问（问题号），不等律师则空
 """
-import json, os, sys, time, hashlib, re
+import json, shutil, os, sys, time, hashlib, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -352,6 +352,13 @@ def _cell(v):
     return re.sub(r"\s+", " ", str(v)).strip()
 
 
+def _serial_date(v):
+    import datetime
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 32874 <= v <= 73415 and float(v).is_integer():
+        return (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(v))).strftime("%Y-%m-%d")
+    return _cell(v)
+
+
 def read_table(f):
     """表格 → 行（V0 复杂材料实测：付款登记表、债权计算表是 Excel，原来不收，表里的金额、日期都进不了图）。
     一行表格成一行，单元格用「｜」隔开，每张工作表前加一行表名；公式取算出的值（文件里存的最后计算结果）。
@@ -379,9 +386,18 @@ def read_table(f):
         except Exception as e:
             raise SystemExit(f"{name}：打不开（{type(e).__name__}），请在 Excel 里另存为 .xlsx 或 .csv 再加进来")
         for ws in wb.worksheets:
-            body = []
+            body, datecols = [], set()
             for r in ws.iter_rows(values_only=True):
-                cells = [_cell(c) for c in r]
+                # 表头里写着日期、时间的列：没设成日期格式的单元格存的是 Excel 的日期序号（如 43711），按日期读出
+                # （V0 复杂材料实测：债权计算表的日期显示成 43711、43812）。表头认法：一行里至少两格是短文字（≤12 字），
+                # 其中有写「日期」「时间」的；表的第一行常是标题，所以不按「第一行」认。只认这几列、只认 1990—2100 年的整数序号，金额列不动
+                short = [i for i, c in enumerate(r) if isinstance(c, str) and 0 < len(c.strip()) <= 12]
+                hit = {i for i in short if re.search(r"日期|时间|年月日", r[i])}
+                if len(short) >= 2 and hit:
+                    datecols = hit
+                    cells = [_cell(c) for c in r]
+                else:
+                    cells = [_serial_date(c) if i in datecols else _cell(c) for i, c in enumerate(r)]
                 while cells and not cells[-1]:
                     cells.pop()
                 if any(cells):
@@ -489,7 +505,7 @@ def do_submit(case, path):
         lks = got.get("links", [])           # 事与事之间的先后、因果（如「催告 → 起诉」）
         assert isinstance(els, list) and isinstance(add, dict) and isinstance(infs, dict) and isinstance(lks, list)
     except Exception as ex:
-        return reject(case, st, b, [dict(path="（整份）", msg=f"不是要求的格式：{type(ex).__name__}", fix='写成 {"elements": [...]} 的 JSON')])
+        return reject(case, st, b, [dict(path="（整份）", msg=f"不是要求的格式：{type(ex).__name__}", fix='写成 {"elements": [...]} 的 JSON')], path)
     # 修错前置（2-2）：只差空白、全半角的引语，日期写法，补行号、定位——修了留痕，不计退回
     import autofix
     tmp = base_of(st, els); fixed, flog = autofix.fix(tmp)
@@ -545,7 +561,7 @@ def do_submit(case, path):
     if eng:
         raise SystemExit("引擎内部错误（不是模型的问题，不计退回）：" + "；".join(f"{x['path']} {x['msg']}" for x in eng[:3]))
     if problems:
-        return reject(case, st, b, problems)
+        return reject(case, st, b, problems, path)
     # 补的记载如果引错，报在已有元素的位置上：落在 add_recs 涉及的元素上的错，也算这一批的
     st["elements"] = merged; st["inferences"] = st2["inferences"]; st["links"] = st2["links"]
     st["elements"].extend(els); st["done"].append(b["key"]); st["retry"].pop(b["key"], None)
@@ -553,9 +569,24 @@ def do_submit(case, path):
     return st, []
 
 
-def reject(case, st, b, problems):
+def keep_rejected(case, b, n, path, problems):
+    """退回留档（12-07）：被退回的那份原样存进 .nlv/退回/，连同每条问题的路径、规则与说法。
+    原来模型改了草稿就把被退回的那份覆盖掉，事后无从统计哪类错多、修错前置该补哪条；这份数据只在本机，不外传。"""
+    d = os.path.join(_dir(case), "退回"); os.makedirs(d, exist_ok=True)
+    stem = f"{b['key'].replace(':', '_')}-第{n}次"
+    try:
+        shutil.copyfile(path, os.path.join(d, stem + ".json"))
+    except OSError:
+        pass
+    json.dump([dict(path=x.get("path"), rule=x.get("rule"), msg=x.get("msg")) for x in problems],
+              open(os.path.join(d, stem + "-问题.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+def reject(case, st, b, problems, path=None):
     n = st["retry"].get(b["key"], 0) + 1
     st["retry"][b["key"]] = n
+    if path:
+        keep_rejected(case, b, n, path, problems)
     if n >= MAX_RETRY:
         st["blocked"] = (f"第 {b['key']} 批连续退回 {n} 次，引擎停下，不再让模型重试（R0：同一步报错 12 次）。"
                          f"最近一次的问题：{problems[0]['path']} {problems[0]['msg']}")

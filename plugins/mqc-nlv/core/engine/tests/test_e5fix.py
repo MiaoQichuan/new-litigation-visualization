@@ -291,5 +291,18 @@ expect(len(_t.splitlines()) < 12 and "共 60 条" in _t and "等 40 条" in _t a
 _short = dict(materials=[dict(id="L-01", lines=["第几页"] * 400)]); _long = dict(materials=[dict(id="L-02", lines=["字" * 400] * 100)])
 expect(len(N.batches(_short)) == 2 and len(N.batches(_long)) == 3, "短行按字数并批（400 行 → 2 批），长行至少 40 行一批（100 行 → 3 批）",
        (len(N.batches(_short)), len(N.batches(_long))))
+# 22（12-07）被退回的那份留档：原样存进 .nlv/退回/，问题清单带路径与规则，供统计哪类错多
+c2 = tempfile.mkdtemp(); run("init", c2, "--pack", "lending", "--title", "测试")
+for q_, a_ in (("Q1", "一审法官"), ("Q2", "开庭前"), ("Q3", "x"), ("P", "代理原告张三")):
+    run("said", c2, q_, a_)
+_md = tempfile.mkdtemp(); _mf = os.path.join(_md, "借条.txt"); open(_mf, "w", encoding="utf-8").write("今借到张三人民币伍拾万元整。\n借款人：李四\n")
+run("add", c2, _mf, "--as", "书证"); run("next", c2)
+_bad = os.path.join(_md, "b.json"); open(_bad, "w", encoding="utf-8").write('{"elements": [{"id": "F01", "type": "事实", "text": "借款", "state": "已发生", "recs": [{"d": "L-01", "ln": 0, "q": "今借到王五"}]}]}')
+run("submit", c2, _bad)
+_rd2 = os.path.join(c2, ".nlv", "退回"); _fs = sorted(os.listdir(_rd2)) if os.path.isdir(_rd2) else []
+_pj = [f for f in _fs if f.endswith("-问题.json")]
+_ok = len(_fs) == 2 and _pj and json.load(open(os.path.join(_rd2, _pj[0]), encoding="utf-8"))[0].get("path")
+expect(_ok and open(os.path.join(_rd2, [f for f in _fs if not f.endswith("-问题.json")][0]), encoding="utf-8").read() == open(_bad, encoding="utf-8").read(),
+       "被退回的那份原样留档，问题清单带路径", _fs)
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)
