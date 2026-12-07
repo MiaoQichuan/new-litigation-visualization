@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""律所风格：规矩与实现只有一份，在 V1 的 firm_accent.py（V2 时间轴也用它）。
+"""自定义风格：规矩与实现只有一份，在 V1 的 firm_accent.py（V2 时间轴也用它）。
 这里只把它接过来，判据脚本（route_guard 单独起进程跑）与 make.py 都 import firm。
 单独分发时 V1 随包放在 vendor/v1/scripts，和 styles.py 一样先找那里。"""
 import os as _os, sys as _sys
