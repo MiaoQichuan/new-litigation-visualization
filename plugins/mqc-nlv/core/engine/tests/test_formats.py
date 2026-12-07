@@ -62,6 +62,11 @@ try:
     m = mats()[-1] if mats() else {}
     expect(rc == 0 and m.get("lines", [])[:4] == ["【工作表：还款】", "日期｜金额（元）｜备注", "2023-06-15｜20000｜现金", "2023-07-01｜30000.5"],
            "Excel（.xlsx）：一行表格成一行、单元格用｜隔开，日期写成年-月-日，空行不收", (out, m.get("lines")))
+    p = os.path.join(d, "计算表.xlsx"); wb = openpyxl.Workbook(); ws = wb.active; ws.title = "计算"
+    ws.append(["债权计算表"]); ws.append(["序号", "付款日期", "金额（元）"]); ws.append([1, 43711, 50000]); ws.append([2, 43812, 43711]); ws.append([3, 123, 1])
+    wb.save(p); rc, out = run("add", case, p, "--as", "书证"); m = mats()[-1] if mats() else {}
+    expect(rc == 0 and m.get("lines", [])[3:6] == ["1｜2019-09-03｜50000", "2｜2019-12-13｜43711", "3｜123｜1"],
+           "Excel 日期列存成序号（43711）：按日期读出（表头不在第一行也认得）；金额列同样的数不动；不像日期的序号不动", (out, m.get("lines")))
 except ImportError:
     print("  SKIP  本机没有 openpyxl，跳过 .xlsx")
 p = os.path.join(d, "明细.csv"); open(p, "w", encoding="gbk").write("日期,金额\n2023-08-01,10000\n")

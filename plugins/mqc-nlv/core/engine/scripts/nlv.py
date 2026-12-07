@@ -15,7 +15,7 @@
   nlv.py retitle 案件目录 F04 "新事项名"         出图被拦后改事项名（只改概括类文字），next 重出图
   nlv.py waiting 案件目录                        只读：引擎正在等律师答哪一问（问题号），不等律师则空
 """
-import json, os, sys, time, hashlib, re
+import json, shutil, os, sys, time, hashlib, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -38,7 +38,7 @@ INGEST_RULES = """规矩（违反的会被退回）：
 1. 只抽上面这几行里有的；引语 q、qx 从原文逐字复制连续的一段，不改字、不补字；ln 写所引行的行号。
 2. 主体 A、客体 O、事实 F、法律关系 R、主张 C，编号接着下面给的编；已建过的主体用原编号，不重建。
 3. 事实写 state：已发生、约定、推定、拟议、假设；承诺、约定不写成已发生（第五十四条）。诉讼请求、抗辩记成主张 C，不写 state。
-4. 同一件事几处记载不一（日期、金额不同；诉状、答辩状所述也算），几条记载都放进这一件事的 recs，不拆成几件事、不替律师选（第四十八条）；金额写 amt。
+4. 同一件事几处记载不一（日期、金额不同；诉状、答辩状所述也算），几条记载都放进这一件事的 recs，不拆成几件事、不替律师选（第四十八条）；金额写 amt。不同的事不并成一件：两个日期说的是两件事（如签约与成立、决议与付款），各记一件。
 5. 日期写 s（如 2023-03-01）与 p（day、month、approx……）；不确定就写 p: none，不猜。
 6. 推出来的日期（没写年份、相对日期、农历），记载里写 inf 代号，并在 inferences 里写依据：{"Y": {"n": "原文未载年份", "basis": "……"}}。
 格式：{"elements": [ {"id":"A01","type":"主体","name":"……"}, {"id":"R01","type":"法律关系","from":"A01","to":"A02","label":"……","state":"已发生","recs":[……]},
@@ -320,6 +320,7 @@ def trail(st):
            for q, xs in (st.get("said") or {}).items() for x in xs]
     out += [dict(t=r.get("t"), kind="改事项名", of=r.get("id"), before=r.get("before"), after=r.get("after"))
             for r in st.get("retitles") or []]
+    out += [dict(t=None, kind="模型删去", batch=x.get("batch"), of=x.get("id"), why=x.get("why")) for x in st.get("dropped") or []]
     out += [dict(t=None, kind="修错前置", batch=m.get("batch"), of=m.get("path"), rule=m.get("rule"), before=m.get("before"), after=m.get("after"))
             for m in st.get("autofix") or [] if isinstance(m, dict)]
     if st.get("approval"):
@@ -352,6 +353,13 @@ def _cell(v):
     return re.sub(r"\s+", " ", str(v)).strip()
 
 
+def _serial_date(v):
+    import datetime
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 32874 <= v <= 73415 and float(v).is_integer():
+        return (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(v))).strftime("%Y-%m-%d")
+    return _cell(v)
+
+
 def read_table(f):
     """表格 → 行（V0 复杂材料实测：付款登记表、债权计算表是 Excel，原来不收，表里的金额、日期都进不了图）。
     一行表格成一行，单元格用「｜」隔开，每张工作表前加一行表名；公式取算出的值（文件里存的最后计算结果）。
@@ -379,9 +387,18 @@ def read_table(f):
         except Exception as e:
             raise SystemExit(f"{name}：打不开（{type(e).__name__}），请在 Excel 里另存为 .xlsx 或 .csv 再加进来")
         for ws in wb.worksheets:
-            body = []
+            body, datecols = [], set()
             for r in ws.iter_rows(values_only=True):
-                cells = [_cell(c) for c in r]
+                # 表头里写着日期、时间的列：没设成日期格式的单元格存的是 Excel 的日期序号（如 43711），按日期读出
+                # （V0 复杂材料实测：债权计算表的日期显示成 43711、43812）。表头认法：一行里至少两格是短文字（≤12 字），
+                # 其中有写「日期」「时间」的；表的第一行常是标题，所以不按「第一行」认。只认这几列、只认 1990—2100 年的整数序号，金额列不动
+                short = [i for i, c in enumerate(r) if isinstance(c, str) and 0 < len(c.strip()) <= 12]
+                hit = {i for i in short if re.search(r"日期|时间|年月日", r[i])}
+                if len(short) >= 2 and hit:
+                    datecols = hit
+                    cells = [_cell(c) for c in r]
+                else:
+                    cells = [_serial_date(c) if i in datecols else _cell(c) for i, c in enumerate(r)]
                 while cells and not cells[-1]:
                     cells.pop()
                 if any(cells):
@@ -489,7 +506,7 @@ def do_submit(case, path):
         lks = got.get("links", [])           # 事与事之间的先后、因果（如「催告 → 起诉」）
         assert isinstance(els, list) and isinstance(add, dict) and isinstance(infs, dict) and isinstance(lks, list)
     except Exception as ex:
-        return reject(case, st, b, [dict(path="（整份）", msg=f"不是要求的格式：{type(ex).__name__}", fix='写成 {"elements": [...]} 的 JSON')])
+        return reject(case, st, b, [dict(path="（整份）", msg=f"不是要求的格式：{type(ex).__name__}", fix='写成 {"elements": [...]} 的 JSON')], path)
     # 修错前置（2-2）：只差空白、全半角的引语，日期写法，补行号、定位——修了留痕，不计退回
     import autofix
     tmp = base_of(st, els); fixed, flog = autofix.fix(tmp)
@@ -497,6 +514,27 @@ def do_submit(case, path):
         n0_ = len(st["elements"]); els = fixed["elements"][n0_:]
         st.setdefault("autofix", []).extend(dict(batch=b["key"], **x) for x in flog if int(re.match(r"elements\[(\d+)\]", x["path"]).group(1)) >= n0_)
     problems = []
+    # 不许以删代改（精修 12-07：「拟议」被退回后，被测模型把四件事整条删掉再交，底稿就少了四件事，是「说少」）。
+    # 上次被退回的那份里有的事，这次不见了的，要么照退回意见改了交回，要么写进 dropped 说明为什么不算一件事
+    gone = [i for i in (st.get("rejected_ids") or {}).get(b["key"], []) if i not in {e.get("id") for e in els}
+            and i not in (got.get("dropped") or {}) and i not in {e["id"] for e in st["elements"]}]
+    if gone:
+        problems.append(dict(path="elements", msg=f"上次退回的那份里有 {'、'.join(gone)}，这次不见了。退回是要改，不是删",
+                             fix='照退回意见改了交回；确实不该算一件事的，写进 "dropped": {"编号": "为什么不算"}'))
+    elif got.get("dropped"):
+        st.setdefault("dropped", []).extend(dict(batch=b["key"], id=k, why=v) for k, v in got["dropped"].items())
+    # 疑似几件事并成一件（精修第 2 轮 12-07）：同一份材料里两行各有到日的日期和金额，日期、金额都不同——
+    # 多半是几笔付款、付款与开票被并成一件（借贷案「两次还款」、0025「三笔付款」「付款与开票」）；当天全部底稿离线查过：4 处全是，误报 0
+    for i, e in enumerate(els):
+        if e.get("type") != "事实":
+            continue
+        rs = [r for r in e.get("recs") or [] if r.get("p") == "day" and r.get("s") and isinstance(r.get("amt"), (int, float))]
+        two = next(((a_, b_) for x_, a_ in enumerate(rs) for b_ in rs[x_ + 1:] if a_.get("d") == b_.get("d") and a_.get("ln") != b_.get("ln")
+                    and a_["s"] != b_["s"] and a_["amt"] != b_["amt"]), None)
+        if two:
+            problems.append(dict(path=f"elements[{i}].recs", rule="疑似几件事",
+                                 msg=f"{e.get('id')} 在 {two[0]['d']} 里有两条记载，日期（{two[0]['s']}、{two[1]['s']}）和金额（{two[0]['amt']:g}、{two[1]['amt']:g}）都不同，像是几件事并成了一件",
+                                 fix="拆成几件事，各记各的日期与金额；同一件事的不同说法（如借条写 3 月 1 日、回单写 3 月 3 日）才放进一件"))
     # 只许引这一批给的几行（R0 A1：不读别的材料）
     for i, e in enumerate(els):
         for j, r in enumerate(e.get("recs") or []):
@@ -545,7 +583,7 @@ def do_submit(case, path):
     if eng:
         raise SystemExit("引擎内部错误（不是模型的问题，不计退回）：" + "；".join(f"{x['path']} {x['msg']}" for x in eng[:3]))
     if problems:
-        return reject(case, st, b, problems)
+        return reject(case, st, b, problems, path, ids=[e.get("id") for e in els if e.get("id")])
     # 补的记载如果引错，报在已有元素的位置上：落在 add_recs 涉及的元素上的错，也算这一批的
     st["elements"] = merged; st["inferences"] = st2["inferences"]; st["links"] = st2["links"]
     st["elements"].extend(els); st["done"].append(b["key"]); st["retry"].pop(b["key"], None)
@@ -553,9 +591,26 @@ def do_submit(case, path):
     return st, []
 
 
-def reject(case, st, b, problems):
+def keep_rejected(case, b, n, path, problems):
+    """退回留档（12-07）：被退回的那份原样存进 .nlv/退回/，连同每条问题的路径、规则与说法。
+    原来模型改了草稿就把被退回的那份覆盖掉，事后无从统计哪类错多、修错前置该补哪条；这份数据只在本机，不外传。"""
+    d = os.path.join(_dir(case), "退回"); os.makedirs(d, exist_ok=True)
+    stem = f"{b['key'].replace(':', '_')}-第{n}次"
+    try:
+        shutil.copyfile(path, os.path.join(d, stem + ".json"))
+    except OSError:
+        pass
+    json.dump([dict(path=x.get("path"), rule=x.get("rule"), msg=x.get("msg")) for x in problems],
+              open(os.path.join(d, stem + "-问题.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+def reject(case, st, b, problems, path=None, ids=None):
     n = st["retry"].get(b["key"], 0) + 1
     st["retry"][b["key"]] = n
+    if ids:      # 记下被退回那份里有哪些事，下一次交回时核对有没有被删（不许以删代改）
+        st.setdefault("rejected_ids", {})[b["key"]] = sorted(set(st.get("rejected_ids", {}).get(b["key"], [])) | set(ids))
+    if path:
+        keep_rejected(case, b, n, path, problems)
     if n >= MAX_RETRY:
         st["blocked"] = (f"第 {b['key']} 批连续退回 {n} 次，引擎停下，不再让模型重试（R0：同一步报错 12 次）。"
                          f"最近一次的问题：{problems[0]['path']} {problems[0]['msg']}")
@@ -916,13 +971,29 @@ def render(case, st):
     return st
 
 
+_CASE = None
+
+
 def coverage_text(st):
-    """覆盖视图（功能 4-10）：原文里没有被任何引语用到的行，留给律师扫读，防漏抽。"""
+    """覆盖视图（功能 4-10）：原文里没有被任何引语用到的行，留给律师扫读，防漏抽。
+    精修第 2 轮（12-07）：原来只列前 12 行、每行截 40 字，其余写「……」；被测模型转给律师时还会再缩，几轮里有的只转了一句
+    「扫读完了吗」，一行都没给律师看（0025：259 行；9 万字判决：60 行）。现在没引用的行全文写进案件目录的一个文件，
+    问话里只给行数、各材料各几行和文件位置，短到模型不必缩。"""
     used = {(r["d"], r["ln"]) for e in st["elements"] for r in e.get("recs") or [] if isinstance(r.get("ln"), int)}
     tot = sum(len(m["lines"]) for m in st["materials"])
     miss = [(m["id"], i, m["lines"][i]) for m in st["materials"] for i in range(len(m["lines"])) if (m["id"], i) not in used]
-    head = f"底稿共 {len(st['elements'])} 条元素；原文 {tot} 行里有 {len(miss)} 行没有被任何元素引用，请律师扫读有没有漏抽："
-    return head + "".join(f"\n  {d} [{i}] {t[:40]}" for d, i, t in miss[:12]) + ("\n  ……" if len(miss) > 12 else "")
+    rel = os.path.join(".nlv", "out", "未引用的行.md")
+    if _CASE:
+        os.makedirs(os.path.join(_dir(_CASE), "out"), exist_ok=True)
+        with open(os.path.join(_CASE, rel), "w", encoding="utf-8") as f:
+            f.write(f"# 没有被任何元素引用的原文（{len(miss)} 行，共 {tot} 行）\n\n请逐行扫读，看有没有该抽而没抽的事。行号从 0 起，与底稿记载的 ln 一致。\n")
+            for m in st["materials"]:
+                rows = [(i, t) for d, i, t in miss if d == m["id"]]
+                if rows:
+                    f.write(f"\n## {m['id']}《{m['name']}》（{len(rows)} 行）\n\n" + "".join(f"- [{i}] {t}\n" for i, t in rows))
+    per = "、".join(f"{m['id']} {sum(1 for d, _, _ in miss if d == m['id'])} 行" for m in st["materials"] if any(d == m["id"] for d, _, _ in miss))
+    return (f"底稿共 {len(st['elements'])} 条元素；原文 {tot} 行里有 {len(miss)} 行没有被任何元素引用（{per or '无'}），"
+            f"全文在案件目录的 {rel}，请打开逐行扫读有没有漏抽。")
 
 
 def change_of(st, text):
@@ -1195,6 +1266,8 @@ def main(argv):
     if len(argv) < 3 or argv[1] in ("-h", "--help"):
         print(__doc__.strip()); return 0
     cmd, case = argv[1], argv[2]
+    global _CASE
+    _CASE = case
     if cmd == "init":
         kind = argv[argv.index("--kind") + 1] if "--kind" in argv else "争议"
         if kind not in ("争议", "交易"):
@@ -1248,7 +1321,8 @@ def main(argv):
     if cmd == "status":
         print(status_text(load(case))); return 0
     if cmd == "add":
-        do_add(case, argv[3:]); print(f"已加材料。下一步：nlv.py next {case}"); return 0
+        do_add(case, argv[3:]); st = load(case); t = next_task(st)    # 精修第 2 轮：直接给下一件事，省一次 next（当天 14 次 add 后紧跟 next）
+        print("已加材料。下一件事：" + f"【{t['who']}】{t['say']}" + (f"\n（{t['how']}）" if t.get("how") else "")); return 0
     if cmd == "submit":
         if len(argv) < 4:
             raise SystemExit("用法：nlv.py submit 案件目录 文件")

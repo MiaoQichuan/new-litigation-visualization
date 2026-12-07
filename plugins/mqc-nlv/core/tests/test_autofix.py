@@ -45,4 +45,12 @@ _f["recs"][0].update(p="year", s="2019", raw="2019年")
 b2, log = A.fix(b); _r = next(x for x in b2["elements"] if x["id"] == _f["id"])["recs"][0]
 expect(_r.get("p") == "none" and "s" not in _r and _r.get("raw") == "2019年" and any(x["rule"] == "只到年份按不确定" for x in log),
        "只到年份的日期（p: year）：改为 p: none，原文留在 raw，留痕", _r)
+# 9（精修 12-07）日期原文不在引语里：那一行只有这一个日期才补进 qx，两个以上日期的不补
+_b = dict(materials=[dict(id="M1", lines=["3/3 16:20 李四：钱收到了，谢谢", "6月1日发消息，请于6月15日前还款"])],
+          elements=[dict(id="F1", type="事实", recs=[dict(d="M1", ln=0, q="钱收到了", raw="3/3 16:20")]),
+                    dict(id="F2", type="事实", recs=[dict(d="M1", ln=1, q="请于6月15日前还款", raw="6月1日")])])
+_f, _log = A.fix(_b)
+expect(_f["elements"][0]["recs"][0].get("qx") == ["钱收到了", "3/3 16:20"] and "qx" not in _f["elements"][1]["recs"][0]
+       and any(x["rule"] == "补日期原文为内容引语" for x in _log),
+       "日期原文不在引语里：那一行只有这一个日期，补进内容引语（q 仍是第一段）；一行两个日期的不补", (_f["elements"][0]["recs"][0], _f["elements"][1]["recs"][0]))
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过"); sys.exit(1 if fails else 0)
