@@ -230,5 +230,16 @@ led = {x["m"]: x for x in st(c).get("ledger") or []}
 expect(led.get("V1", {}).get("ok") and "V1" in (st(c).get("crosscheck_mods") or []) and st(c).get("crosscheck", "").startswith("全部回到"),
        "同意后 V1 出成，同一编号核对覆盖它", (led.get("V1"), st(c).get("crosscheck_mods"), st(c).get("crosscheck")))
 
+# 17（V0 总验收 L-B）答复记错了问题号：认不出的号拒；记到别的一问时照收，但说清引擎还在等哪一问
+c = tempfile.mkdtemp(); run("init", c, "--pack", "lending", "--title", "测试")
+for q_, a_ in (("Q1", "一审法官"), ("Q2", "开庭前"), ("Q3", "借款已交付")):
+    run("said", c, q_, a_)
+rc, out = run("next", c)
+expect("代理哪一方" in out, "前提：引擎在等代理方 P", out[-200:])
+rc, out = run("said", c, "X9", "原告张三")
+expect(rc != 0 and "没有 X9 这一问" in out and "said 案件目录 P" in out, "认不出的问题号：不记，说清该用 P", out)
+rc, out = run("said", c, "Q3", "原告张三")
+expect("引擎现在等律师答的是 P" in out and "said 案件目录 P" in out, "记到别的一问：照收，但说清引擎还在等 P", out)
+
 print(f"\n{len(fails)} 项未过" if fails else "\n全部通过")
 sys.exit(1 if fails else 0)

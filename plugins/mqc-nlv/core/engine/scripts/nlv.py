@@ -821,6 +821,17 @@ def do_said(case, q, text):
     text = text.strip()
     if not text:
         raise SystemExit("律师原话是空的。请照律师说的话原样记下。")
+    # 记到哪一问（V0 总验收 L-B：模型把「代理哪一方」的答复记到了前面一问 R1 上，引擎照收，又一直重问 P，流程卡死）。
+    # 重记前面已答过的一问是正当用法（律师改主意），所以不拒；但问题号认不出的拒，
+    # 记的不是引擎正在等的那一问时，照收并说清引擎还在等哪一问、该怎么记
+    t_ = next_task(st)
+    want = t_.get("ask") if t_.get("who") == "律师" else None
+    known = {"Q1", "Q2", "Q3", "P", "MAT", "R1", "B1", "FIX", "V1", "K", "S", "OK"}
+    if q not in known and not q.startswith("D-"):
+        raise SystemExit(f"没有记下：没有 {q} 这一问。" + (f"引擎现在等律师答的是 {want}：nlv.py said 案件目录 {want} \"律师原话\"" if want else "跑 nlv.py next 看下一步"))
+    if want and q != want:
+        print(f"注意：引擎现在等律师答的是 {want}，这句话记到了 {q}（当作改了 {q} 的答复）。"
+              f"律师这句话如果是答刚才那一问，请再跑：nlv.py said 案件目录 {want} \"律师原话\"", file=sys.stderr)
     st["said"].setdefault(q, []).append(dict(t=now(), text=text))
     if q == "V1":
         save(case, st); meter(case, "said", q=q, ok=True)
