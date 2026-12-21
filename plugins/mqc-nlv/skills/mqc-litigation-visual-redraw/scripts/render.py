@@ -399,9 +399,19 @@ def to_guizang(svg, layout=None):
         _unit = sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in _txt) or 1
         _fit = int(_avail / _unit)
         _use = max(_T["guizang_title_min"], min(_tfs, _fit))
+        # 图名已经折成几行时（每行一个 <text>），几行必须同一个字号，而且不放大：
+        # 行距是渲染器按原字号排的，放大会让两行压在一起；逐行各算字号，短的那行
+        # 会被放得比长的那行还大（画案实测，2026-12-21）。
+        if len(_title_lines) > 1:
+            _orig = re.search(r'font-size="([\d.]+)"', tm.group(0))
+            _use = min(int(float(_orig.group(1))) if _orig else _use, _multi_fit)
         t = re.sub(r'font-size="\d+"', f'font-size="{_use}"', t)
         t = re.sub(r'<text x="\d+"', f'<text x="{_cx}"', t)
         return t
+    _title_lines = re.findall(r'<text [^>]*stroke-width="0\.3"[^>]*>[^<]*</text>', svg)
+    _multi_fit = min([int(_W * 0.92 / (sum(1.0 if ord(c) > 0x2E80 else 0.55
+                                             for c in re.sub(r"<[^>]*>", "", ln)) or 1))
+                      for ln in _title_lines] or [_tfs])
     svg = _sub(r'<text [^>]*stroke-width="0\.3"[^>]*>[^<]*</text>', _title, svg,
                "big centred light title")
 
