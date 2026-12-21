@@ -80,6 +80,12 @@ def check_dated_title():
 
 
 def main():
+    # 中文 Windows 控制台默认 GBK：输出固定成 UTF-8（CONTRIBUTING 第 7 条），否则父进程按 UTF-8 读回来是乱码
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     fails = 0
     for name, fn in [("歸藏风编号型：蓝只给重点", check_numbered_guizang),
                      ("歸藏风：点阵纸上不铺白底", check_no_white_sheet),
