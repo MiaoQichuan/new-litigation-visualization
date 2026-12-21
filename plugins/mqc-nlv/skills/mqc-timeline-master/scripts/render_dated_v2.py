@@ -317,6 +317,14 @@ def render(m, plan_only=False):
     max_up = max((card_h(e) for e in up), default=0)
     max_dn = max((card_h(e) for e in dn), default=0)
     title_zone = 124
+    # 长图名折行（与编号型同一套 paper.title_fit）。原来日期型只画一行，长图名
+    # 左右超出画布、两端的字被裁掉（画案实测：44 字的核心观点句）。图名一行放得下时
+    # 一个字节都不改，旧金样不受影响；放不下才折，图名块按多出的行数加高。
+    _title = m.get("title_text", "")
+    _tlines = None
+    if text_w(_title, FS_TITLE) > width - 80:
+        _tfs, _tlines, _tzone = paper.title_fit(_title, width - 80, text_w, wrap)
+        title_zone += round((len(_tlines) - 1) * _tfs * paper.TITLE_LH_RATIO)
     content_h = title_zone + max_up + CONNECT + BAR_H + CONNECT + max_dn + 60
     height = max(content_h, int(width / TARGET_RATIO))
 
@@ -325,9 +333,16 @@ def render(m, plan_only=False):
     axis_y = pad + title_zone + max_up + CONNECT + BAR_H / 2
 
     S = [svg_open(width, height)]
-    S.append(f'<text data-role="title" x="{width/2}" y="{pad+52}" font-size="{FS_TITLE}" '
-             f'font-weight="700" font-family="{TITLE_FONT}" fill="{C["ink"]}" stroke="{C["ink"]}" '
-             f'stroke-width="0.3" text-anchor="middle">{esc(m["title_text"])}</text>')
+    if not _tlines:
+        S.append(f'<text data-role="title" x="{width/2}" y="{pad+52}" font-size="{FS_TITLE}" '
+                 f'font-weight="700" font-family="{TITLE_FONT}" fill="{C["ink"]}" stroke="{C["ink"]}" '
+                 f'stroke-width="0.3" text-anchor="middle">{esc(m["title_text"])}</text>')
+    else:
+        for _li, _ln in enumerate(_tlines):
+            S.append(f'<text data-role="title" x="{width/2}" '
+                     f'y="{pad + 52 + _li * _tfs * paper.TITLE_LH_RATIO:.1f}" font-size="{_tfs}" '
+                     f'font-weight="700" font-family="{TITLE_FONT}" fill="{C["ink"]}" stroke="{C["ink"]}" '
+                     f'stroke-width="0.3" text-anchor="middle">{esc(_ln)}</text>')
 
     # the light-gray axis bar
     S.append(f'<rect data-role="axis" x="{LEFT:.1f}" y="{axis_y-BAR_H/2:.1f}" '

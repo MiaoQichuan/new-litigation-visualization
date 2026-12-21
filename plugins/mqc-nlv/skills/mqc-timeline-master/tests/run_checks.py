@@ -5101,6 +5101,12 @@ def main():
                   encoding="utf-8", errors="replace")
     _nn = _sp.run([sys.executable, os.path.join(HERE, "nature_note_checks.py")], capture_output=True, text=True,
                   encoding="utf-8", errors="replace")
+    _ss = _sp.run([sys.executable, os.path.join(HERE, "studio_style_checks.py")], capture_output=True, text=True,
+                  encoding="utf-8", errors="replace")
+    print("=== 画案实测的风格与图名（tests/studio_style_checks.py） ===")
+    print(_ss.stdout[-800:])
+    if _ss.returncode:
+        omit_msgs = list(omit_msgs) + ["画案实测的风格与图名没过（tests/studio_style_checks.py）"]
     print("=== 图的性质注 ===")
     print(_nn.stdout[-600:])
     if _nn.returncode:

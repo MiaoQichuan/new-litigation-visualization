@@ -513,6 +513,29 @@ def to_guizang(svg, layout=None):
         return b
     svg = re.sub(r'<g data-role="event".*?</g>', _event, svg, flags=re.S)
 
+    # Numbered timelines (multiband / vcolumns) draw their cards and axis dots
+    # OUTSIDE any data-role="event" group, so _event above never sees them. Left to
+    # the blanket red->INK swap and the off-palette pass below, the key card came out
+    # DARK GREY and every ordinary dot came out KLEIN BLUE — the exact inverse of
+    # "blue is emphasis only" (found in NLV Studio, 2026-12-21). Settle them here:
+    # the emphasised dot / card -> solid blue; every other axis dot -> ink.
+    def _dot(dm):
+        d = dm.group(0)
+        if 'fill="#991B1B"' in d:
+            return d.replace('fill="#991B1B"', f'fill="{IKB}"')
+        return re.sub(r'fill="#[0-9A-Fa-f]{6}"', f'fill="{INK}"', d)
+    svg = re.sub(r'<circle\b[^>]*data-role="node"[^>]*/>', _dot, svg)
+    svg = re.sub(r'(<rect\b[^>]*?) fill="#991B1B"', r'\1 fill="' + IKB + '"', svg)
+    svg = re.sub(r'(<rect\b[^>]*?fill="' + IKB + r'"[^>]*?) stroke="#991B1B"', r'\1 stroke="' + IKB + '"', svg)
+    # Inner canvas rects (no x / y: a renderer's content background, or the
+    # delivery frame's white sheet) sat as a WHITE box on the warm dotted paper.
+    # The paper is the background in this mode, so they must not paint over it.
+    _bg_seen = [0]
+    def _bg(bm):
+        _bg_seen[0] += 1
+        return bm.group(0) if _bg_seen[0] == 1 else bm.group(0).replace('fill="#FFFFFF"', 'fill="none"')
+    svg = re.sub(r'<rect (?:data-role="canvas-bg" )?width="[\d.]+" height="[\d.]+" fill="(?:#FFFFFF|#FAFAF8)"/>', _bg, svg)
+
     # ALL connectors + arrowheads are soft grey — no blue lines (blue = blocks only)
     svg = re.sub(r'(<path d="[^"]*" fill="none" stroke=")#[0-9A-Fa-f]{6}(" stroke-width="[\d.]+")', r'\1' + LINE + r'\2', svg)
     svg = re.sub(r'(<marker id="a[gr]".*?fill=")[^"]*(")', r'\1' + LINE + r'\2', svg, flags=re.S)
