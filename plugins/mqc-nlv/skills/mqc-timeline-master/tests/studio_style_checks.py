@@ -5,6 +5,7 @@
    旧代码把重点画成深灰、普通圆点画成蓝色，与「蓝只给重点」正好相反。
 2. 歸藏风：内容底与交付画框的白底不得盖在点阵纸上（除最外层纸色外，不许再有铺满的白底）。
 3. 日期型：长图名必须折行，每一行都落在画布宽度之内；短图名的输出一个字节都不变。
+4. 歸藏风：折成几行的图名，几行同一字号，不放大到压行。
 所有示例均为虚构。
 """
 import contextlib, io, os, re, sys, tempfile
@@ -79,6 +80,20 @@ def check_dated_title():
     return msgs
 
 
+def check_guizang_title_lines():
+    """歸藏风：折成几行的图名，几行同一字号、不压在一起。"""
+    m = _map(LONG, ids={"1", "2", "3"}, layout="dated_point_timeline")
+    with contextlib.redirect_stdout(io.StringIO()):
+        svg = render_dated_v2.render(m)[0]
+        g = R.to_guizang(svg, layout="dated_point_timeline")
+    t = re.findall(r'<text data-role="title"[^>]*\by="([\d.]+)"[^>]*font-size="([\d.]+)"', g)
+    msgs = []
+    if len({fs for _, fs in t}) > 1: msgs.append(f"几行图名字号不一：{[fs for _, fs in t]}")
+    ys = sorted(float(y) for y, _ in t)
+    if t and any(b - a < float(t[0][1]) * 1.05 for a, b in zip(ys, ys[1:])): msgs.append("两行图名压在一起")
+    return msgs
+
+
 def main():
     # 中文 Windows 控制台默认 GBK：输出固定成 UTF-8（CONTRIBUTING 第 7 条），否则父进程按 UTF-8 读回来是乱码
     for _stream in (sys.stdout, sys.stderr):
@@ -89,7 +104,8 @@ def main():
     fails = 0
     for name, fn in [("歸藏风编号型：蓝只给重点", check_numbered_guizang),
                      ("歸藏风：点阵纸上不铺白底", check_no_white_sheet),
-                     ("日期型：长图名折行且不出画布", check_dated_title)]:
+                     ("日期型：长图名折行且不出画布", check_dated_title),
+                     ("歸藏风：折行图名同一字号、不压行", check_guizang_title_lines)]:
         msgs = fn()
         print(("  OK   " if not msgs else "  FAIL ") + name + ("" if not msgs else "：" + "；".join(msgs)))
         fails += bool(msgs)
