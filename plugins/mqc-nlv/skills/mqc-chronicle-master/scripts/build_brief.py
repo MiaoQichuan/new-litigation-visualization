@@ -452,6 +452,9 @@ def verify(pages, blocks):
     assert nos == list(range(1, len(nos) + 1)), f"N1 序号须是 1 起的连号（实为 {nos[:6]}…）"
 
 
+UNASSIGNED = "未归入争点"
+
+
 def build(src, outdir):
     """src 是 渲染输入.json——与 Word、Excel 同一份输入。"""
     D = json.load(open(src, encoding="utf-8-sig"))
@@ -461,16 +464,20 @@ def build(src, outdir):
     grouped = any(str(r.get("issue", "")).strip() for r in rs)
     blocks = []
     if grouped:
+        # 组按争点在表里第一次出现的先后排；「未归入争点」一律排在最后——它不是一个争点，
+        # 排在第一组会让读的人先看到没归类的那一堆（2026-12 画案接真实模块时实测出）
         seen = []
         for r in rs:
-            k = str(r.get("issue", "")).strip() or "未归入争点"
+            k = str(r.get("issue", "")).strip() or UNASSIGNED
             if k not in seen:
                 seen.append(k)
+        if UNASSIGNED in seen:
+            seen.remove(UNASSIGNED); seen.append(UNASSIGNED)
         n = 0
         for k in seen:
             blocks.append(("group", k))
             for r in rs:
-                if (str(r.get("issue", "")).strip() or "未归入争点") == k:
+                if (str(r.get("issue", "")).strip() or UNASSIGNED) == k:
                     n += 1; blocks.append(("row", Row(n, r)))
     else:
         blocks = [("row", Row(i + 1, r)) for i, r in enumerate(rs)]
