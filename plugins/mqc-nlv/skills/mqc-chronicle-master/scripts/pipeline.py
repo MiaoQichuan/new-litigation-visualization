@@ -59,6 +59,27 @@ def _rows_markdown(render_input, out_md):
     return out_md
 
 
+def render_word(ri, outdir):
+    """Word 交付版。read_master.py 读回母表后重出 Word 也走这里（同一份代码，不另写）。
+
+    Word 要 node 与它的 docx 模块。真实环境里这一步崩过（本机 Node 报错），
+    原来 check=True 会让整条流程连 Excel 与简表一起失败，律师什么也拿不到。
+    现在：node 不可用就跳过 Word，改出同内容的 Markdown 版并明说原因，其余照出。"""
+    raw = os.path.join(outdir, "案件大事记-未后处理.docx")
+    doc = os.path.join(outdir, "案件大事记.docx")
+    node = shutil.which("node") or _find_node()
+    if node and subprocess.run([node, os.path.join(HERE, "build_docx.js"), ri, raw]).returncode == 0 \
+            and os.path.exists(raw):
+        subprocess.run([sys.executable, os.path.join(HERE, "postprocess_docx.py"), raw, doc], check=True)
+        os.remove(raw)
+        return doc
+    md = _rows_markdown(ri, os.path.join(outdir, "案件大事记.md"))
+    why = "node 不可用" if not node else "node 导出失败"
+    print(f"  Word 交付版没写成（{why}）——已改出 Markdown 版 {os.path.basename(md)}，"
+          f"内容相同；Excel 母表与简表照常生成。装好 Node.js 后重跑即可拿到 Word 版。")
+    return None
+
+
 # 交付物菜单。默认三样：Word、Excel、简表 SVG —— 都不依赖转图工具，任何机器都出得来。
 # 简表的 PDF 与 PNG 要 cairosvg（还要 cairo 本体），选了才出。
 FORMAT_MENU = (("word", "Word 交付版", "案件大事记.docx（没有 Node 时改出同内容的 Markdown）"),
@@ -130,27 +151,12 @@ def main(casefile, sources=None, outdir="out", formats=None, entail=None):
     # 产出目录是律师直接打开的，文件名一律中文：他看到的是「案件大事记」，
     # 不是 chronicle.docx 这种。中间件也一样，混一个英文名在里面就显得是半成品。
     ri  = os.path.join(outdir, "渲染输入.json")
-    raw = os.path.join(outdir, "案件大事记-未后处理.docx")
     doc = os.path.join(outdir, "案件大事记.docx")
     xls = os.path.join(outdir, "案件大事记母表.xlsx")
     S = lambda *a: subprocess.run(list(a), check=True)
     S(sys.executable, os.path.join(HERE, "to_render.py"), casefile, ri)
-    # Word 交付版要 node 与它的 docx 模块。真实环境里这一步崩过（本机 Node 报错），
-    # 原来 check=True 会让整条流程连 Excel 与简表一起失败，律师什么也拿不到。
-    # 现在：node 不可用就跳过 Word，改出同内容的 Markdown 版并明说原因，其余照出。
-    node = (shutil.which("node") or _find_node()) if "word" in want else None
-    docx_ok = "word" not in want          # 没选 Word 就不必去找 node，也不报缺
-    if "word" in want and node and subprocess.run([node, os.path.join(HERE, "build_docx.js"),
-                                                   ri, raw]).returncode == 0 \
-            and os.path.exists(raw):
-        S(sys.executable, os.path.join(HERE, "postprocess_docx.py"), raw, doc)
-        os.remove(raw)
-        docx_ok = True
-    if not docx_ok and "word" in want:
-        md = _rows_markdown(ri, os.path.join(outdir, "案件大事记.md"))
-        why = "node 不可用" if not node else "node 导出失败"
-        print(f"  Word 交付版没写成（{why}）——已改出 Markdown 版 {os.path.basename(md)}，"
-              f"内容相同；Excel 母表与简表照常生成。装好 Node.js 后重跑即可拿到 Word 版。")
+    if "word" in want:
+        render_word(ri, outdir)
     if "excel" in want:
         S(sys.executable, os.path.join(HERE, "build_xlsx.py"), ri, xls)
         S(sys.executable, os.path.join(HERE, "cache_formulas.py"), xls)

@@ -30,8 +30,8 @@ D.rows.forEach((r,idx)=>{
           children:[new Bookmark({id:r.fid,children:[run(String(idx+1))]})]})
          :para(String(idx+1),{align:AlignmentType.CENTER})],COLS[0]),
     cell([para(r.date,{align:AlignmentType.CENTER})],COLS[1]),
-    cell([para(r.item,{bold:true,align:AlignmentType.BOTH})],COLS[2]),           // 只把事项标题加黑
-    cell([para(r.content,{align:AlignmentType.BOTH})],COLS[3]),
+    cell([para(r.item,{bold:true,align:AlignmentType.BOTH})],COLS[2]),           // 事项标题一律加黑
+    cell([para(r.content,{bold:!!r.bold,align:AlignmentType.BOTH})],COLS[3]),   // 律师在母表标了加黑的行，主要内容加黑
     cell(np.map(t=>para(t,{align:AlignmentType.LEFT})),COLS[4])
   ]}));
 });
