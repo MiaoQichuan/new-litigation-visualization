@@ -76,6 +76,17 @@ def run(ri):
     ck("C1", len(reds) == groups,
        f"红只用在分组色块：应 {groups} 处，图上 {len(reds)} 处")
 
+    # 「未归入争点」那一组排在最后（2026-12）：只给最后一行填争点、其余留空——按第一次出现排，
+    # 「未归入争点」会排成第一组；这里要它排在末尾
+    if len(rows) >= 2:
+        _G = dict(D, rows=[dict(r, issue=("（测试）争点甲" if i == len(rows) - 1 else "")) for i, r in enumerate(rows)])
+        _gi = os.path.join(tempfile.mkdtemp(), "ri.json")
+        json.dump(_G, open(_gi, "w", encoding="utf-8"), ensure_ascii=False)
+        _blob = "".join(open(p, encoding="utf-8-sig").read() for p in B.build(_gi, tempfile.mkdtemp()))
+        _chips = [re.sub(r"<[^>]+>", "", m) for m in re.findall(r'<text[^>]*fill="#FFFFFF"[^>]*>(.*?)</text>', _blob, re.S)]
+        ck("G1", _chips[-1:] == ["未归入争点"] and len(_chips) == 2,
+           f"「未归入争点」一组排在最后（组序 {_chips}）")
+
 
     # 呈报件：主要内容取到完整句读为止，不出现省略号，也不带内部痕迹
     over = [r["item"][:8] for r in rows
