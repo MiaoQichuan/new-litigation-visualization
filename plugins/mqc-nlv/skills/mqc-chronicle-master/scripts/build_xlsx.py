@@ -101,7 +101,8 @@ for i,r in enumerate(D["rows"],start=HR+1):
     vals=[f"=ROW()-{HR}",                   # 序号用公式，插行删行自动调整；HR 是列头行
           r["date"], r.get("parties",""), r["item"], r["content"], r["source"],
           r.get("issue",""), r.get("relation",""), r.get("explain",""),
-          "是" if r.get("new_evidence") else "", r["evidence_status"], ""]
+          "是" if r.get("new_evidence") else "", r["evidence_status"],
+          "是" if r.get("bold") else ""]           # 加黑：律师填；read_master.py 读回后再出母表，原样带上
     for j,v in enumerate(vals,1):
         c=ws.cell(row=i,column=j)
         c.value = v if (j==1 or not isinstance(v,str)) else rich(v)

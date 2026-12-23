@@ -291,6 +291,8 @@ class Row:
     def __init__(self, no, r):
         self.no = no
         self.fid = r.get("fid")       # 事实编号：只进 data-id，不画出来
+        # 加黑：律师在母表「加黑」列标了的行，主要内容加粗（模型不填，见 E1；由 read_master.py 从母表读回）
+        self.bold = bool(r.get("bold"))
         # 简表是呈报件，不带内部标记（本程序新证据、读图转写未经逐字核验），
         # 也不带来源与关联——那些在 Word 交付版与 Excel 母表上保留，红线仍然守住。
         # 每格存的是段落表：段落之间是并列关系，段落内部才是折行
@@ -407,7 +409,8 @@ def render_page(D, page, idx, total, first, box_top, box_bot):
             # 主要内容按正文段落排：一律左起、右侧除末行外都对齐，不居中——
             # 居中会让这一列每行的左边界都不一样，整列看着是散的
             cell(o, paras, cx, COLS[ci][1], y, row.h, FS_BODY,
-                 INK if ci == 2 else INK2, bold=(ci == 2), para_mode=(ci == 3))
+                 INK if ci == 2 or (ci == 3 and row.bold) else INK2,
+                 bold=(ci == 2 or (ci == 3 and row.bold)), para_mode=(ci == 3))
         if row.fid:
             o.append("</g>")
         if (y, b) != page[-1]:

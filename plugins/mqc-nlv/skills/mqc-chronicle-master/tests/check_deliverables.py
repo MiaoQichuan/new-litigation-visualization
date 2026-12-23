@@ -72,7 +72,8 @@ else:
     _need=[k for k,r in enumerate(D["rows"]) if [p for p in (r.get("note_parts") or []) if str(p).strip()]]
     ck("W17", all(_tb[k][4].strip() for k in _need if k < len(_tb)),
        f"渲染输入里有备注的行，Word 备注列不得为空（应有 {len(_need)} 行）")
-    ck("W12", len(re.findall(r'<w:b/>',dc))==N, f"加黑只在事项列、每行一次（实得 {len(re.findall(r'<w:b/>',dc))}，应为 {N}）")
+    _B=sum(1 for r in D["rows"] if r.get("bold"))     # 律师在母表标了加黑的行：主要内容再加黑一次
+    ck("W12", len(re.findall(r'<w:b/>',dc))==N+_B, f"加黑：事项列每行一次，另加母表标了加黑的 {_B} 行主要内容（实得 {len(re.findall(r'<w:b/>',dc))}，应为 {N+_B}）")
     ck("W13", dc.count('<w:top w:type="dxa" w:w="115"/>')>=N and dc.count('<w:bottom w:type="dxa" w:w="115"/>')>=N,
        "单元格上下边距 0.5 行 = 115 DXA，内文之间无段前段后")
     ck("W14", '<w:color w:val="000000"' in dc or 'w:color="000000"' in dc or dc.count('w:val="000000"')>0, "表格框线黑色")
